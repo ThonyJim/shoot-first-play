@@ -9,11 +9,25 @@ Abre `index.html` con doble clic (funciona desde `file://`), o sirve la carpeta:
 **Controles:** `1` `2` `3` o clic para elegir · flechas + `Enter` en menús · `Esc` pausa/volver · `Q`/`E` pestañas del Taller · `R` otro rival en Combate rápido.
 
 ## Qué incluye
-- Combate vs IA: Medio / Difícil (Markov) / Ultra Leyenda (ensamble de predictores), reloj de 20 s, 3 faltas = punto al rival, Bo3/Bo5/Bo7.
+- Online 1 vs 1 con código de sala; combate vs IA: Medio / Difícil (Markov) / Ultra Leyenda (ensamble de predictores), reloj de 20 s, 3 faltas = punto al rival, Bo3/Bo5/Bo7.
 - Coreografía por choque: Piedra rompe Tijera (chispas + esquirlas), Papel envuelve Piedra (ondas expansivas), Tijera corta Papel (tajo en cámara lenta), Empate (orbe + rayos + repulsión). Hitstop, impact frames, temblor, zoom, cámara lenta en el punto decisivo.
 - Modo Torre: 7 pisos con escenario, diálogo, IA y desbloqueos propios; el Titán gana gemas por ronda (primero a 5).
 - Taller: piel/material, color, tatuaje 16×16 (lápiz, borrador, 11 tintas, 4 sellos) proyectado sobre el dorso, muñequeras y relojes; y los cosméticos de la marca: esmaltes (turquesa, coral, mantequilla, lavanda, holográfico), anillos (plata, acrílico, de humor, sello dorado), pulseras de la amistad (trenza, cuentas, scrunchie), mangas (arremangada, sudadera, varsity) y estelas de impacto (estrellas, confeti, rayos menta). Se pintan sobre los 132 frames con el mapa de zonas `HC.SPRITE_ZONES` que genera `build_hand_atlas.py`. Guardado automático (localStorage).
 - Música y SFX sintetizados en tiempo real (WebAudio). Para usar pistas propias: `HC.Audio.musicFiles.battle = 'audio/battle.mp3'` (menu, battle, boss, tower).
+
+## Online (salas privadas con código de un solo uso)
+**Juega en:** https://thonyjim.github.io/shoot-first-play/ → **ONLINE**.
+- **Crear sala:** sale un código de 6 caracteres (sin 0/O ni 1/I). Vale **10 minutos** y para **un solo** invitado:
+  en cuanto alguien entra, el código deja de servir. Puedes copiar el código o el enlace `?sala=CÓDIGO`.
+- **Unirse:** escribe o pega el código (teclado, Ctrl+V o el teclado en pantalla), o abre el enlace de invitación.
+- La partida usa el formato del anfitrión (Ajustes → formato) y la regla de faltas por tiempo para los dos.
+- **Juego limpio:** cada jugada viaja primero como huella (hash + número secreto) y solo se revela cuando
+  los dos han elegido, así que nadie puede esperar a ver la tuya para contraatacar.
+- **Técnica:** WebRTC punto a punto con [PeerJS](https://peerjs.com) (MIT, `js/vendor/peerjs.min.js`); el emparejamiento
+  usa el servidor gratuito de PeerJS (`0.peerjs.com`). Sin servidor propio: funciona en GitHub Pages.
+  En algunas redes muy cerradas (NAT simétrico, ciertas redes de empresa o datos móviles) WebRTC no conecta sin un
+  servidor TURN; si pasa, prueba otra red.
+- **Publicar cambios:** `bash tools/deploy_pages.sh` (desde la raíz) sube `game/` al repo público `ThonyJim/shoot-first-play`.
 
 ## Arte de manos (132 frames, 22 animaciones)
 Las 4 hojas de `../Documents/frames*.png` están redibujadas en pixel en `art/frames/` (`python ../tools/pixelate_sheets.py`)
