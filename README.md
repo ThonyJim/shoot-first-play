@@ -15,6 +15,15 @@ Abre `index.html` con doble clic (funciona desde `file://`), o sirve la carpeta:
 - Taller: piel/material, color, tatuaje 16×16 (lápiz, borrador, 11 tintas, 4 sellos) proyectado sobre el dorso, muñequeras y relojes; y los cosméticos de la marca: esmaltes (turquesa, coral, mantequilla, lavanda, holográfico), anillos (plata, acrílico, de humor, sello dorado), pulseras de la amistad (trenza, cuentas, scrunchie), mangas (arremangada, sudadera, varsity) y estelas de impacto (estrellas, confeti, rayos menta). Se pintan sobre los 132 frames con el mapa de zonas `HC.SPRITE_ZONES` que genera `build_hand_atlas.py`. Guardado automático (localStorage).
 - Música y SFX sintetizados en tiempo real (WebAudio). Para usar pistas propias: `HC.Audio.musicFiles.battle = 'audio/battle.mp3'` (menu, battle, boss, tower).
 
+## Móvil
+- Se juega en horizontal y ocupa toda la pantalla respetando el notch y la barra de inicio (áreas seguras).
+- **Android / escritorio:** al tocar "PULSA PARA EMPEZAR" pasa a pantalla completa y bloquea la orientación
+  horizontal (Ajustes → PANTALLA → PANTALLA COMPLETA para desactivarlo).
+- **iPhone:** Safari no permite pantalla completa en páginas; desde Compartir → "Añadir a pantalla de inicio" se abre
+  como app, a pantalla completa y en horizontal (`manifest.webmanifest`, `icons/`).
+- Botón de pausa en pantalla durante la batalla; el sonido se pausa al salir de la app.
+- Rendimiento: degradados tramados, texturas y textos se dibujan una vez en caché (`ui.js` `cached`, `font.js` `textCache`).
+
 ## Online (salas privadas con código de un solo uso)
 **Juega en:** https://thonyjim.github.io/shoot-first-play/ → **ONLINE**.
 - **Crear sala:** sale un código de 6 caracteres (sin 0/O ni 1/I). Vale **10 minutos** y para **un solo** invitado:
