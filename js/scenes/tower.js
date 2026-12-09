@@ -42,7 +42,7 @@ window.HC = window.HC || {};
       const r = HC.RIVALS[this.sel];
       this.previewIn = 0;
     },
-    available(i) { return i <= HC.Save.data.tower.beaten; },
+    available(i) { return !!HC.Save.data.settings.testAll || i <= HC.Save.data.tower.beaten; },
     fight() {
       const r = HC.RIVALS[this.sel];
       if (!this.available(this.sel)) { A('ui_denied'); return; }

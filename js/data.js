@@ -239,7 +239,7 @@ window.HC = window.HC || {};
   const KEY = 'shootfirst_save_v1';
   const defaults = () => ({
     cos: { base: 'standard', tone: 'natural', wrist: 'band_red', nails: { style: 'natural' }, ring: 'none', bracelet: 'none', sleeve: 'none', trail: 'none', tattoo: null },
-    settings: { music: 0.5, sfx: 0.8, lang: 'es', format: 5, difficulty: 'medium', timeRule: 'fault', crt: false, reduceFlash: false, shake: true, howSeen: false },
+    settings: { music: 0.5, sfx: 0.8, lang: 'es', format: 5, difficulty: 'medium', timeRule: 'fault', crt: false, reduceFlash: false, shake: true, howSeen: false, testAll: true },
     tower: { beaten: 0, attempts: {} }, unlocked: {}, stats: { wins: 0, losses: 0, bestStreak: 0, quickWins: 0, moves: { rock: 0, paper: 0, scissors: 0 } }, records: {},
   });
   HC.Save = {
@@ -247,7 +247,7 @@ window.HC = window.HC || {};
     load() {
       try {
         const raw = localStorage.getItem(KEY);
-        if (raw) { const d = JSON.parse(raw); const def = defaults(); this.data = Object.assign(def, d); this.data.settings = Object.assign(def.settings, d.settings || {}); this.data.cos = Object.assign(def.cos, d.cos || {}); this.data.stats = Object.assign(def.stats, d.stats || {}); this.data.tower = Object.assign(def.tower, d.tower || {}); this.data.records = d.records || {}; }
+        if (raw) { const d = JSON.parse(raw); const def = defaults(), D = defaults(); this.data = Object.assign(def, d); this.data.settings = Object.assign(D.settings, d.settings || {}); this.data.cos = Object.assign(D.cos, d.cos || {}); this.data.stats = Object.assign(D.stats, d.stats || {}); this.data.tower = Object.assign(D.tower, d.tower || {}); this.data.records = d.records || {}; }
       } catch (e) { this.data = defaults(); }
       if (this.data.cos.tattoo && !(this.data.cos.tattoo instanceof Uint8Array)) this.data.cos.tattoo = Uint8Array.from(this.data.cos.tattoo);
       return this.data;
@@ -259,7 +259,8 @@ window.HC = window.HC || {};
       } catch (e) { /* storage unavailable */ }
     },
     reset() { this.data = defaults(); this.save(); },
-    isUnlocked(item) { return !item.unlock || !!this.data.unlocked[item.unlock]; },
+    // testAll (Ajustes > JUEGO > MODO PRUEBAS): during this stage every cosmetic and tower floor is open to try out
+    isUnlocked(item) { return !item.unlock || !!this.data.settings.testAll || !!this.data.unlocked[item.unlock]; },
   };
   HC.playerCos = () => { const c = HC.Save.data.cos; return HC.renderCos(Object.assign({}, c)); };
 })(window.HC);

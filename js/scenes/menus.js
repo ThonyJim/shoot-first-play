@@ -68,6 +68,7 @@ window.HC = window.HC || {};
         HC.UI.sparkle(ctx, b.x + 7, b.y + 7, 3, C.coral); HC.UI.sparkle(ctx, b.x + b.w - 8, b.y + 7, 3, C.coral);
       }
       F(ctx, 'VER 0.4 - DAYLIGHT ARCADE', 6, 260, { color: C.muted });
+      if (HC.Save.data.settings.testAll) F(ctx, en() ? 'TEST MODE: ALL UNLOCKED' : 'MODO PRUEBAS: TODO DESBLOQUEADO', 6, 250, { color: C.rasp });
     },
   };
 
@@ -145,6 +146,7 @@ window.HC = window.HC || {};
       const line = HC.t('stats') + ' ' + st.wins + '   ' + HC.t('best_streak') + ' ' + (st.bestStreak || 0);
       F(ctx, line, 383, 226, { align: 'center', color: C.muted });
       F(ctx, 'VER 0.4 - DAYLIGHT ARCADE', 6, 260, { color: C.muted });
+      if (HC.Save.data.settings.testAll) F(ctx, en() ? 'TEST MODE: ALL UNLOCKED' : 'MODO PRUEBAS: TODO DESBLOQUEADO', 6, 250, { color: C.rasp });
       F(ctx, 'SHOOT FIRST - 90S EDITION', 474, 260, { align: 'right', color: C.muted });
       HC.VFX.draw(ctx, 'top');
     },
@@ -273,6 +275,7 @@ window.HC = window.HC || {};
         [sel(() => HC.t('format'), 'format', [{ value: 3, label: bo(3) }, { value: 5, label: bo(5) }, { value: 7, label: bo(7) }]),
          sel(() => HC.t('difficulty'), 'difficulty', [{ value: 'medium', label: () => HC.t('medium') }, { value: 'hard', label: () => HC.t('hard') }, { value: 'ultra', label: () => HC.t('ultra') }]),
          sel(() => HC.t('timerule'), 'timeRule', [{ value: 'fault', label: () => HC.t('rule_fault') }, { value: 'random', label: () => HC.t('rule_random') }]),
+         sel(() => (en() ? 'TEST MODE: ALL UNLOCKED' : 'MODO PRUEBAS: TODO ABIERTO'), 'testAll', onoff),
          { type: 'button', label: () => HC.t('how_to'), onClick: () => HC.go('howto', { next: 'settings' }) }],
         [{ type: 'button', label: () => HC.t('credits'), onClick: () => { this.credits = true; } },
          { type: 'button', kind: 'danger', label: () => this.resetArm > 0 ? HC.t('reset_q') : HC.t('reset'), onClick: () => {

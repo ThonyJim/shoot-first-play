@@ -25,6 +25,8 @@ window.HC = window.HC || {};
       p = p || {};
       this.t = 0; this.stage = new HC.Stage('arena'); this.toast = null; this.typed = ''; this.startT = -1;
       this.pPort = HC.Hand.portrait(HC.playerCos(), 56, 56, false); this.rPort = null;
+      this._gesture = (e) => this.onGesture(e);
+      ['pointerup', 'click', 'keydown'].forEach(t => window.addEventListener(t, this._gesture));
       HC.Audio && HC.Audio.playMusic('menu');
       const N = HC.Net;
       this.offs = [
@@ -41,6 +43,7 @@ window.HC = window.HC || {};
     },
     exit() {
       (this.offs || []).forEach(off => off()); this.offs = [];
+      ['pointerup', 'click', 'keydown'].forEach(t => window.removeEventListener(t, this._gesture));
       window.removeEventListener('paste', this._paste);
     },
     // ---------- actions ----------
@@ -60,11 +63,38 @@ window.HC = window.HC || {};
       const params = { mode: 'online', online: true, toWin: U.clamp(m.toWin | 0, 1, 4), game: m.game | 0, stage: 'arena', rcos: N.remote.cos, short: false };
       HC.go('battle', params);
     },
-    copy(text, label) {
-      const ok = () => { A('unlock'); this.flashToast(label); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, () => this.flashToast(text));
-      else this.flashToast(text);
+    // Clipboard writes are only allowed inside a real user gesture. Menu buttons fire a frame after pointerdown, and on
+    // touch screens pointerdown isn't even a gesture, so the copy buttons run from these window listeners instead:
+    // pointerup / click (finger or mouse released) and keydown (Enter/Space on the focused button).
+    copyTargets() { return this.view === 'hosting' && this.menu ? this.menu.items.filter(it => it.copy && !it.hidden) : []; },
+    onGesture(e) {
+      const its = this.copyTargets(); if (!its.length || !HC.Net.code) return;
+      let it = null;
+      if (e.type === 'keydown') { if (e.code === 'Enter' || e.code === 'Space') { const f = this.menu.items[this.menu.focus]; if (f && f.copy) it = f; } }
+      else it = its.find(i => this.menu.hit(i));
+      if (!it) return;
+      const now = performance.now(); if (now - (this.lastCopy || 0) < 400) return;      // pointerup + click: copy once
+      this.lastCopy = now;
+      this.copyNow(it.copy(), it.done());
     },
+    copyNow(text, label) {
+      let ok = false;
+      // 1) legacy path, synchronous inside the gesture: works on http, file://, old Safari and in-app webviews
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px';
+        document.body.appendChild(ta); ta.focus({ preventScroll: true }); ta.select(); ta.setSelectionRange(0, text.length);
+        ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (e) { ok = false; }
+      if (ok) { A('unlock'); this.flashToast(label); }
+      // 2) async Clipboard API (secure contexts); also the only path on some newer browsers
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => { if (!ok) { A('unlock'); this.flashToast(label); } }, () => { if (!ok) this.manualCopy(text); });
+      } else if (!ok) this.manualCopy(text);
+    },
+    // last resort: show it in a native prompt, already selected, so the player can copy it by hand
+    manualCopy(text) { this.flashToast(text); setTimeout(() => { try { window.prompt(L('COPIA ESTE TEXTO:', 'COPY THIS TEXT:')(), text); } catch (e) { /* ignore */ } }, 30); },
     flashToast(text) { this.toast = { text, t: 2.2 }; },
     typeKey(ch) { if (this.typed.length < HC.Net.CODE_LEN) { this.typed += ch; A('ui_hover'); } },
     // ---------- menus per view ----------
@@ -83,8 +113,9 @@ window.HC = window.HC || {};
       }
       if (this.view === 'hosting') {
         items = [
-          B(L('COPIAR ENLACE', 'COPY LINK'), () => this.copy(HC.Net.inviteLink(), L('¡ENLACE COPIADO!', 'LINK COPIED!')()), { primary: true, x: 104, y: 176, w: 132, h: 20 }),
-          B(L('COPIAR CÓDIGO', 'COPY CODE'), () => this.copy(HC.Net.code || '', L('¡CÓDIGO COPIADO!', 'CODE COPIED!')()), { kind: 'mint', x: 244, y: 176, w: 132, h: 20 }),
+          // the copy itself happens in onGesture (see above); onClick only gives the button its press feedback
+          B(L('COPIAR ENLACE', 'COPY LINK'), () => {}, { primary: true, x: 104, y: 176, w: 132, h: 20, copy: () => HC.Net.inviteLink(), done: L('¡ENLACE COPIADO!', 'LINK COPIED!') }),
+          B(L('COPIAR CÓDIGO', 'COPY CODE'), () => {}, { kind: 'mint', x: 244, y: 176, w: 132, h: 20, copy: () => HC.Net.code || '', done: L('¡CÓDIGO COPIADO!', 'CODE COPIED!') }),
           B(L('CANCELAR', 'CANCEL'), () => this.cancel(), { back: true, kind: 'ghost', x: 180, y: 206, w: 120, h: 18 }),
         ];
       } else if (this.view === 'join') {
