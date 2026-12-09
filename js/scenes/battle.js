@@ -10,6 +10,7 @@ window.HC = window.HC || {};
   const ONO = { rock: '¡CRASH!', paper: '¡FWOOM!', scissors: '¡ZAS!' };
   const CARD_X = [124, 204, 284], CARD_Y = 182, CARD_W = 72, CARD_H = 84;
   const flashOff = () => HC.Save.data.settings.reduceFlash;
+  const PAUSE_BTN = { x: 6, y: 246, w: 16, h: 16 };
   const en = () => HC.Save.data.settings.lang === 'en';
 
   const S = HC.scenes.battle = {
@@ -637,6 +638,9 @@ window.HC = window.HC || {};
     update(dt, rdt) {
       const I = HC.Input;
       if (this.confirm) { this.confirmMenu.update(rdt); if (I.keyPressed('Escape')) this.confirm = null; return; }
+      // on-screen pause button (touch screens have no Escape key): same as pressing Escape
+      const pb = PAUSE_BTN, pauseTap = I.pressed && !this.paused && this.phase !== 'end' && this.phase !== 'intro' && I.x >= pb.x - 3 && I.x < pb.x + pb.w + 3 && I.y >= pb.y - 3 && I.y < pb.y + pb.h + 3;
+      if (pauseTap) { I.pressed = false; I.keysPressed.add('Escape'); }
       if (this.online && this.netLost) { this.netLost.t += rdt; if (this.netLost.t > 0.4 && (I.pressed || I.keyPressed('Enter', 'Space', 'Escape'))) { HC.Net.leave(true); HC.go('online', { error: { type: this.netLost.reason } }); } return; }
       if (this.online && I.keyPressed('Escape') && this.phase !== 'end') { this.confirm = { text: HC.Save.data.settings.lang === 'en' ? 'LEAVE THE ONLINE MATCH?' : '¿ABANDONAR LA PARTIDA ONLINE?', yes: () => this.surrender() }; this.confirmMenu = this.buildConfirm(); return; }
       if (I.keyPressed('Escape') && this.phase !== 'end' && this.phase !== 'intro') { this.paused = !this.paused; A(this.paused ? 'ui_click' : 'ui_back'); if (this.paused) this.pauseMenu.focus = 0; }
@@ -698,6 +702,10 @@ window.HC = window.HC || {};
       if (this.paused) this.drawPause(ctx);
       if (this.confirm) this.drawConfirm(ctx);
       if (this.online) this.drawOnline(ctx);
+      if (this.phase !== 'end' && this.phase !== 'intro' && !this.paused && !this.confirm && !(this.online && this.netLost)) {
+        const pb = PAUSE_BTN, yy = HC.UI.button3d(ctx, pb.x, pb.y, pb.w, pb.h, 'ghost', 'normal');
+        ctx.fillStyle = C.ink; ctx.fillRect(pb.x + 6, yy + 4, 2, pb.h - 8); ctx.fillRect(pb.x + pb.w - 8, yy + 4, 2, pb.h - 8);
+      }
     },
 
     // art-directed impact frame: ink screen, winner as white silhouette, loser in result colour (3 frames)
@@ -992,9 +1000,9 @@ window.HC = window.HC || {};
       HC.UI.dim(ctx, 0.75);
       HC.UI.panel(ctx, 150, 50, 180, 140, { fill: C.paper, shadow: 4, double: true, header: true, headerH: 22 });
       HC.UI.title(ctx, en() ? 'PAUSE' : 'PAUSA', 240, 56, 2, 'ribbon');
-      HC.UI.logo(ctx, 240, 196, HC.Time.t, 's');
+      HC.UI.logo(ctx, 240, 192, HC.Time.t, 's');
       F(ctx, HC.t('round') + ' ' + this.round + '   ' + this.score[0] + ' - ' + this.score[1], 240, 82, { align: 'center', color: C.ink });
-      F(ctx, HC.t('battle_hints'), 240, 260, { align: 'center', color: C.ink2, outline: C.paper });
+      if (HC.Input.lastDevice !== 'touch') F(ctx, HC.t('battle_hints'), 240, 261, { align: 'center', color: C.ink2, outline: C.paper });
       this.pauseMenu.draw(ctx);
     },
     drawConfirm(ctx) {

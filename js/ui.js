@@ -60,8 +60,20 @@ window.HC = window.HC || {};
     }
   }
   // ---------- brand: dithered vertical gradient (2x2 checker between stops, brand §4.2) ----------
+  // dithered fills are drawn once into small offscreen canvases and reused (per-pixel fillRect every frame cost
+  // ~3.5 ms on desktop for a menu: far too much for low-end phones)
+  const fillCache = new Map();
+  function cached(key, w, h, paint) {
+    let c = fillCache.get(key);
+    if (!c) { if (fillCache.size > 400) fillCache.clear(); c = HC.makeCanvas(w, h); paint(c.getContext('2d')); fillCache.set(key, c); }
+    return c;
+  }
   function dgrad(ctx, x, y, w, h, stops) {
-    x = Math.round(x); y = Math.round(y);
+    x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+    if (w <= 0 || h <= 0) return;
+    ctx.drawImage(cached('g' + w + 'x' + h + stops.join(), w, h, (c) => dgradRaw(c, 0, 0, w, h, stops)), x, y);
+  }
+  function dgradRaw(ctx, x, y, w, h, stops) {
     const n = stops.length;
     for (let j = 0; j < h; j++) {
       const f = h <= 1 ? 0 : j / (h - 1) * (n - 1), i = Math.min(n - 2, Math.floor(f)), fr = f - i;
@@ -319,13 +331,19 @@ window.HC = window.HC || {};
   }
   // pattern texture per move (color-blind redundancy): rock dense dither, paper horizontal stripes, scissors diagonals
   function moveTexture(ctx, move, x, y, w, h, color) {
+    x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+    if (w <= 0 || h <= 0) return;
+    const ox = ((x % 20) + 20) % 20, oy = ((y % 20) + 20) % 20;            // patterns repeat every 20 px
+    ctx.drawImage(cached('t' + move + color + w + 'x' + h + '@' + ox + ',' + oy, w, h, (c) => moveTextureRaw(c, move, ox, oy, w, h, color, true)), x, y);
+  }
+  function moveTextureRaw(ctx, move, x, y, w, h, color, local) {
     ctx.fillStyle = color;
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const X = x + i, Y = y + j; let on = false;
       if (move === 'rock') on = ((X + Y) % 2 === 0) && (Y % 4 < 2);
       else if (move === 'paper') on = Y % 4 === 0;
       else on = (X + Y) % 5 === 0;
-      if (on) ctx.fillRect(X, Y, 1, 1);
+      if (on) ctx.fillRect(local ? i : X, local ? j : Y, 1, 1);
     }
   }
 
@@ -350,7 +368,13 @@ window.HC = window.HC || {};
         let d = 0;
         if (!horiz && I.keyPressed('ArrowLeft', 'KeyA')) d = -1;
         if (!horiz && I.keyPressed('ArrowRight', 'KeyD')) d = 1;
-        if (I.pressed && this.hit(it)) d = I.x < it.x + it.w * 0.5 ? -1 : 1;
+        if (it.type === 'slider' && this.hit(it) && (I.pressed || (I.down && I.moved))) {
+          // [-] button, 10-step bar (tap or drag to set), [+] button
+          const L = sliderLayout(it);
+          if (I.pressed && I.x < L.bx - 2) d = I.x >= L.mx ? -1 : 0;
+          else if (I.pressed && I.x >= L.px) d = 1;
+          else if (I.x >= L.bx - 2 && I.x < L.px) { const v = U.clamp(Math.ceil((I.x - L.bx + 1) / 6) / 10, 0, 1); if (v !== it.get()) { it.set(v); HC.Audio && HC.Audio.sfx('ui_click'); it.pressT = 0.08; } }
+        } else if (I.pressed && this.hit(it)) d = I.x < it.x + it.w * 0.5 ? -1 : 1;
         if (I.keyPressed('Enter', 'Space') && it.type === 'select') d = 1;
         if (d) this.change(it, d);
       } else if (I.keyPressed('Enter', 'Space') || (I.pressed && this.hit(it))) this.activate(it);
@@ -400,12 +424,20 @@ window.HC = window.HC || {};
         F(ctx, '>', x + w - 9, y + Math.floor((h - 7) / 2), { color: focused ? C.ink : C.grey2 });
         F(ctx, typeof opt.label === 'function' ? opt.label() : opt.label, (vx + x + w - 4) / 2, y + Math.floor((h - 7) / 2), { align: 'center', color: C.p1d });
       } else {
-        const v = it.get(), bx = x + w - 82;
+        const v = it.get(), L = sliderLayout(it), bx = L.bx, by = y + Math.floor((h - 12) / 2);
+        // - / + buttons (also on keyboard: left/right)
+        for (const [bx2, sym] of [[L.mx, '-'], [L.px, '+']]) {
+          const press = it.pressT > 0 && HC.Input.down && Math.abs(HC.Input.x - (bx2 + 6)) < 8;
+          button3d(ctx, bx2, by, 13, 12, focused ? 'secondary' : 'ghost', press ? 'pressed' : 'normal');
+          F(ctx, sym, bx2 + 7, by + 3 + (press ? 1 : 0), { align: 'center', color: C.ink });
+        }
+        F(ctx, String(Math.round(v * 10)), L.mx - 4, y + Math.floor((h - 7) / 2), { align: 'right', color: C.ink2 });
         for (let i = 0; i < 10; i++) { const on = i < Math.round(v * 10); ctx.fillStyle = C.ink; ctx.fillRect(bx + i * 6 - 1, y + h - 5 - (2 + i) - 1, 6, 4 + i); ctx.fillStyle = on ? (i > 6 ? C.coral : i > 3 ? C.sun : C.teal) : C.sandL; ctx.fillRect(bx + i * 6, y + h - 5 - (2 + i), 4, 2 + i); }
-        F(ctx, String(Math.round(v * 10)), x + w - 10, y + Math.floor((h - 7) / 2), { align: 'center', color: C.ink });
       }
     } else if (it.type === 'custom') it.draw(ctx, x, y, w, h, focused);
   }
+
+  function sliderLayout(it) { const r = it.x + it.w; return { mx: r - 96, bx: r - 79, px: r - 17 }; }
 
   // ---------- icons ----------
   function lock(ctx, x, y, col) {
@@ -478,5 +510,25 @@ window.HC = window.HC || {};
     return { type: 'button', x: 6, y: 6, w: 64, h: 15, label: () => '< ' + HC.t('back'), back: true, onClick };
   }
 
-  HC.UI = { title, banner, sparkle, rays, tagline, variantFor, panel, plate, ribbon, burst, hexBadge, glyph, moveTexture, Menu, drawItem, lock, check, cross, bubble, Dialog, logo, dim, hints, backButton, hardShadow, rect, dgrad, button3d, star, lcd, streakBadge, vsBurst, BTN, C, F };
+
+  // 3x5 micro font for small print (version, test-mode tag): uppercase, digits and . - : / !
+  const MICRO = {
+    A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111', F: '111100110100100',
+    G: '011100101101011', H: '101101111101101', I: '111010010010111', J: '001001001101010', K: '101101110101101', L: '100100100100111',
+    M: '101111111101101', N: '110101101101101', O: '010101101101010', P: '110101110100100', Q: '010101101110011', R: '110101110101101',
+    S: '011100010001110', T: '111010010010010', U: '101101101101111', V: '101101101101010', W: '101101111111101', X: '101101010101101',
+    Y: '101101010010010', Z: '111001010100111', 0: '111101101101111', 1: '010110010010111', 2: '110001010100111', 3: '110001010001110',
+    4: '101101111001001', 5: '111100110001110', 6: '011100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001110',
+    '.': '000000000000010', '-': '000000111000000', ':': '000010000010000', '/': '001001010100100', '!': '010010010000010', ' ': '000000000000000',
+  };
+  const DEACC = { 'Á': 'A', 'É': 'E', 'Í': 'I', 'Ó': 'O', 'Ú': 'U', 'Ñ': 'N', 'Ü': 'U' };
+  function micro(ctx, text, x, y, color, align) {
+    const s = String(text).toUpperCase().split('').map(c => DEACC[c] || c), w = s.length * 4 - 1;
+    let px = Math.round(align === 'right' ? x - w : align === 'center' ? x - w / 2 : x);
+    ctx.fillStyle = color || C.muted;
+    for (const ch of s) { const g = MICRO[ch] || MICRO[' ']; for (let i = 0; i < 15; i++) if (g[i] === '1') ctx.fillRect(px + (i % 3), y + ((i / 3) | 0), 1, 1); px += 4; }
+    return w;
+  }
+
+  HC.UI = { micro, title, banner, sparkle, rays, tagline, variantFor, panel, plate, ribbon, burst, hexBadge, glyph, moveTexture, Menu, drawItem, lock, check, cross, bubble, Dialog, logo, dim, hints, backButton, hardShadow, rect, dgrad, button3d, star, lcd, streakBadge, vsBurst, BTN, C, F };
 })(window.HC);

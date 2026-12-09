@@ -45,10 +45,14 @@ window.HC = window.HC || {};
   HC.canvas = canvas; HC.ctx = ctx;
   HC.scale = 1;
 
+  // touch devices (phones / tablets): fill the screen; desktop: prefer crisp integer scales
+  HC.isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0 || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
   function resize() {
-    const vw = window.innerWidth, vh = window.innerHeight;
+    // #game is inset by the safe areas (notch, rounded corners, home bar), so measure it rather than the window
+    const host = document.getElementById('game');
+    const vw = (host && host.clientWidth) || window.innerWidth, vh = (host && host.clientHeight) || window.innerHeight;
     let s = Math.min(vw / W, vh / H);
-    if (s >= 1) { const si = Math.floor(s); if (s - si < 0.35 || si >= 3) s = si; }
+    if (s >= 1 && !HC.isTouch) { const si = Math.floor(s); if (s - si < 0.35 || si >= 3) s = si; }
     HC.scale = s;
     canvas.style.width = Math.floor(W * s) + 'px';
     canvas.style.height = Math.floor(H * s) + 'px';
@@ -57,6 +61,25 @@ window.HC = window.HC || {};
     HC.portrait = vh > vw * 1.1;
   }
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+  // full screen + landscape lock (Android / desktop; iPhone has no Fullscreen API: "add to home screen" gives the same)
+  HC.canFullscreen = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  HC.isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  HC.setFullscreen = (on) => {
+    try {
+      if (on && !HC.isFullscreen()) {
+        const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+        const pr = req && req.call(el, { navigationUI: 'hide' });
+        const lock = () => { try { const p2 = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); p2 && p2.catch && p2.catch(() => {}); } catch (e) { /* not supported */ } };
+        if (pr && pr.then) pr.then(lock, () => {}); else lock();
+      } else if (!on && HC.isFullscreen()) { const ex = document.exitFullscreen || document.webkitExitFullscreen; ex && ex.call(document); }
+    } catch (e) { /* not supported */ }
+  };
+  document.addEventListener('fullscreenchange', () => setTimeout(resize, 60));
+  // the Fullscreen API needs a real gesture; a tap only becomes one on release, so pending requests run on pointerup
+  HC.wantFullscreen = false;
+  window.addEventListener('pointerup', () => { if (HC.wantFullscreen) { HC.wantFullscreen = false; HC.setFullscreen(true); } });
 
   // offscreen helper
   HC.makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w | 0); c.height = Math.max(1, h | 0); const x = c.getContext('2d'); x.imageSmoothingEnabled = false; return c; };
@@ -77,7 +100,7 @@ window.HC = window.HC || {};
   function gesture() { if (HC.Audio && HC.Audio.init) HC.Audio.init(); }
   canvas.addEventListener('pointerdown', e => { e.preventDefault(); toGame(e); Input.down = true; Input.pressed = true; Input.anyPressed = true; Input.lastDevice = e.pointerType === 'touch' ? 'touch' : 'mouse'; gesture(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });
   canvas.addEventListener('pointermove', e => { toGame(e); Input.moved = true; if (e.pointerType !== 'touch') Input.lastDevice = 'mouse'; });
-  canvas.addEventListener('pointerup', e => { toGame(e); Input.down = false; Input.released = true; if (e.pointerType === 'touch') { setTimeout(() => { if (!Input.down) { Input.x = -999; Input.y = -999; } }, 50); } });
+  canvas.addEventListener('pointerup', e => { gesture(); toGame(e); Input.down = false; Input.released = true; if (e.pointerType === 'touch') { setTimeout(() => { if (!Input.down) { Input.x = -999; Input.y = -999; } }, 50); } });
   canvas.addEventListener('pointercancel', () => { Input.down = false; });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   window.addEventListener('keydown', e => {
@@ -258,3 +281,5 @@ window.HC = window.HC || {};
     requestAnimationFrame(t => { last = t; frame(t); });
   };
 })(window.HC);
+// pause sound while the app is in the background (mobile)
+document.addEventListener('visibilitychange', () => { if (window.HC.Audio && window.HC.Audio.setHidden) window.HC.Audio.setHidden(document.hidden); });

@@ -186,6 +186,7 @@ window.HC = window.HC || {};
 
   const DIRS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
+  const textCache = new Map();
   function draw(ctx, text, x, y, opts) {
     opts = opts || {};
     const color = opts.color || '#fff';
@@ -201,6 +202,22 @@ window.HC = window.HC || {};
     if (!text.length) return { w: 0, h: 0 };
 
     ctx.imageSmoothingEnabled = false;
+    // render each distinct (text, style) once into an offscreen canvas and blit it: an outlined line is 9 passes of
+    // per-pixel fillRects, ~1 ms each on desktop, far too slow for low-end phones when a screen has dozens of them
+    if (!opts.direct && HC.makeCanvas) {
+      const key = text + '' + color + '|' + scale + '|' + align + '|' + spacing + '|' + outline + '|' + shadow + '|' + (opts.maxWidth || 0);
+      let c = textCache.get(key);
+      // room for the outline, the drop shadow, accents above the cap height and descenders below the baseline
+      const pad = (outline ? scale : 0), up = TOP * scale + pad, ax = align === 'center' ? Math.floor(w / 2) : align === 'right' ? w : 0;
+      if (!c) {
+        if (textCache.size > 700) textCache.clear();
+        c = HC.makeCanvas(w + pad * 2 + (shadow ? scale * 2 : 0) + 2, h + up + pad + GH * scale + (shadow ? scale * 2 : 0));
+        draw(c.getContext('2d'), text, pad + ax, up, Object.assign({}, opts, { direct: true }));
+        textCache.set(key, c);
+      }
+      ctx.drawImage(c, Math.round(x - ax) - pad, Math.round(y) - up);
+      return { w: w, h: h };
+    }
     if (shadow) {
       const s = scale;
       if (outline) for (const d of DIRS) drawLines(ctx, lines, widths, x + s + d[0] * s, y + s + d[1] * s, scale, spacing, align, shadow);

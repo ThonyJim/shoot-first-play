@@ -44,7 +44,7 @@ window.HC = window.HC || {};
 
   // ---------- boot: user logo at 1x + tap to start (unlocks audio) ----------
   HC.scenes.boot = {
-    enter() { this.t = 0; },
+    enter() { this.t = 0; HC.wantFullscreen = HC.isTouch && HC.canFullscreen && HC.Save.data.settings.fullscreen !== false; },
     update(dt) {
       this.t += dt; HC.VFX.update(dt);
       if (HC.Input.anyPressed && this.t > 0.3) {
@@ -55,22 +55,30 @@ window.HC = window.HC || {};
       }
     },
     draw(ctx) {
-      // the definitive poster, with its pastel rays continuing to the screen edges
+      // the definitive poster (letters + clash, no ribbon), its edges dissolved into the in-game rays behind it
       ctx.fillStyle = C.bg; ctx.fillRect(0, 0, HC.W, HC.H);
-      HC.UI.rays(ctx, 240, 156, this.t, { n: 14, spread: 46, gap: 110 });
-      HC.UI.logo(ctx, 240, 0, this.t, 'poster');
-      const sp = [[60, 40, C.sun], [420, 30, C.coral], [90, 236, C.paperM], [400, 230, C.sun], [30, 120, C.coral], [452, 110, C.paperM]];
+      const PW = 252, px = 240 - PW / 2, py = 2, rc = (HC.LOGO_META && HC.LOGO_META.poster.rays) || [133, 165];
+      HC.UI.rays(ctx, px + rc[0], py + rc[1], this.t, { n: 14, spread: 46, gap: 110 });
+      // rays dissolve into the page at the canvas edges (wide phones show page margins beside the canvas)
+      for (let k = 0; k < 4; k++) { const lv = 1 - k * 0.25; HC.Px.ditherRect(ctx, k * 4, 0, 4, HC.H, C.bg, lv); HC.Px.ditherRect(ctx, HC.W - (k + 1) * 4, 0, 4, HC.H, C.bg, lv); }
+      HC.UI.logo(ctx, 240, py, this.t, 'poster');
+      const sp = [[46, 40, C.sun], [432, 30, C.coral], [70, 222, C.paperM], [410, 226, C.sun], [24, 120, C.coral], [456, 110, C.paperM]];
       sp.forEach(([x, y, c], i) => { if (Math.sin(this.t * 3 + i * 1.7) > -0.3) HC.UI.sparkle(ctx, x, y, 3 + (i % 2), c); });
       HC.VFX.draw(ctx, 'world');
       if (Math.floor(this.t * 2) % 2 === 0) {
         const s = HC.t('press');
-        const b = HC.UI.banner(ctx, 240, 250, s, { scale: 1, h: 15, plain: true, textColor: C.ink, kind: 'butter', minW: HC.Font.measure(s) + 44 });
+        const b = HC.UI.banner(ctx, 240, 244, s, { scale: 1, h: 15, plain: true, textColor: C.ink, kind: 'butter', minW: HC.Font.measure(s) + 44 });
         HC.UI.sparkle(ctx, b.x + 7, b.y + 7, 3, C.coral); HC.UI.sparkle(ctx, b.x + b.w - 8, b.y + 7, 3, C.coral);
       }
-      F(ctx, 'VER 0.4 - DAYLIGHT ARCADE', 6, 260, { color: C.muted });
-      if (HC.Save.data.settings.testAll) F(ctx, en() ? 'TEST MODE: ALL UNLOCKED' : 'MODO PRUEBAS: TODO DESBLOQUEADO', 6, 250, { color: C.rasp });
+      footnote(ctx);
     },
   };
+  // small print in the bottom corners (3x5 micro font): version left, test-mode tag right
+  function footnote(ctx) {
+    HC.UI.micro(ctx, 'V0.4', 3, 263, C.grey2);
+    if (HC.Save.data.settings.testAll) HC.UI.micro(ctx, en() ? 'TEST MODE' : 'MODO PRUEBAS', 477, 263, C.grey2, 'right');
+  }
+  HC.footnote = footnote;
 
   // 9x9 menu icons (brand/mockup-menu.png): fist, tower, watch, question, globe, gear
   const ICONS = {
@@ -137,17 +145,10 @@ window.HC = window.HC || {};
       F(ctx, HC.t('arcade_mode'), 383, 33, { align: 'center', color: C.muted });
       ctx.fillStyle = C.sand; for (let x = 300; x < 466; x += 3) ctx.fillRect(x, 43, 2, 1);
       this.menu.draw(ctx);
-      if (this.onlineMsg > 0.05) {
-        const w = Math.round(150 * this.onlineMsg);
-        HC.UI.panel(ctx, 383 - w / 2, 220, w, 28, { fill: C.paper, shadow: 2 });
-        if (this.onlineMsg > 0.9) F(ctx, HC.t('online_msg'), 383, 224, { align: 'center', color: C.ink, maxWidth: 146 });
-      }
       const st = HC.Save.data.stats;
       const line = HC.t('stats') + ' ' + st.wins + '   ' + HC.t('best_streak') + ' ' + (st.bestStreak || 0);
       F(ctx, line, 383, 226, { align: 'center', color: C.muted });
-      F(ctx, 'VER 0.4 - DAYLIGHT ARCADE', 6, 260, { color: C.muted });
-      if (HC.Save.data.settings.testAll) F(ctx, en() ? 'TEST MODE: ALL UNLOCKED' : 'MODO PRUEBAS: TODO DESBLOQUEADO', 6, 250, { color: C.rasp });
-      F(ctx, 'SHOOT FIRST - 90S EDITION', 474, 260, { align: 'right', color: C.muted });
+      footnote(ctx);
       HC.VFX.draw(ctx, 'top');
     },
   };
@@ -271,11 +272,12 @@ window.HC = window.HC || {};
         [sel(() => HC.t('language'), 'lang', [{ value: 'es', label: 'ESPAÑOL' }, { value: 'en', label: 'ENGLISH' }]),
          sel(() => HC.t('reduce_flash'), 'reduceFlash', onoff),
          sel(() => HC.t('screen_shake'), 'shake', onoff),
-         sel(() => HC.t('crt'), 'crt', onoff, v => HC.applyCRT(v))],
+         sel(() => HC.t('crt'), 'crt', onoff, v => HC.applyCRT(v))]
+          .concat(HC.canFullscreen ? [sel(() => (en() ? 'FULL SCREEN' : 'PANTALLA COMPLETA'), 'fullscreen', onoff, v => { if (v) { HC.wantFullscreen = true; HC.setFullscreen(true); } else HC.setFullscreen(false); })] : []),
         [sel(() => HC.t('format'), 'format', [{ value: 3, label: bo(3) }, { value: 5, label: bo(5) }, { value: 7, label: bo(7) }]),
          sel(() => HC.t('difficulty'), 'difficulty', [{ value: 'medium', label: () => HC.t('medium') }, { value: 'hard', label: () => HC.t('hard') }, { value: 'ultra', label: () => HC.t('ultra') }]),
          sel(() => HC.t('timerule'), 'timeRule', [{ value: 'fault', label: () => HC.t('rule_fault') }, { value: 'random', label: () => HC.t('rule_random') }]),
-         sel(() => (en() ? 'TEST MODE: ALL UNLOCKED' : 'MODO PRUEBAS: TODO ABIERTO'), 'testAll', onoff),
+         sel(() => (en() ? 'TEST MODE' : 'MODO PRUEBAS'), 'testAll', onoff),
          { type: 'button', label: () => HC.t('how_to'), onClick: () => HC.go('howto', { next: 'settings' }) }],
         [{ type: 'button', label: () => HC.t('credits'), onClick: () => { this.credits = true; } },
          { type: 'button', kind: 'danger', label: () => this.resetArm > 0 ? HC.t('reset_q') : HC.t('reset'), onClick: () => {

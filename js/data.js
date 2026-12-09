@@ -239,7 +239,7 @@ window.HC = window.HC || {};
   const KEY = 'shootfirst_save_v1';
   const defaults = () => ({
     cos: { base: 'standard', tone: 'natural', wrist: 'band_red', nails: { style: 'natural' }, ring: 'none', bracelet: 'none', sleeve: 'none', trail: 'none', tattoo: null },
-    settings: { music: 0.5, sfx: 0.8, lang: 'es', format: 5, difficulty: 'medium', timeRule: 'fault', crt: false, reduceFlash: false, shake: true, howSeen: false, testAll: true },
+    settings: { music: 0.5, sfx: 0.8, lang: 'es', format: 5, difficulty: 'medium', timeRule: 'fault', crt: false, reduceFlash: false, shake: true, howSeen: false, testAll: true, fullscreen: true },
     tower: { beaten: 0, attempts: {} }, unlocked: {}, stats: { wins: 0, losses: 0, bestStreak: 0, quickWins: 0, moves: { rock: 0, paper: 0, scissors: 0 } }, records: {},
   });
   HC.Save = {

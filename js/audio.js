@@ -1006,6 +1006,14 @@
     },
 
     isReady: function () { return !!ctx && ctx.state === 'running'; },
+    // app/tab hidden (phone home button, switching apps): stop the sound; resume when it comes back
+    setHidden: function (hidden) {
+      try {
+        if (!ctx) return;
+        if (hidden) { if (ctx.state === 'running' && ctx.suspend) ctx.suspend(); if (cur && cur.kind === 'html' && cur.el && !cur.el.paused) { cur.el.pause(); cur._hiddenPause = true; } }
+        else { if (ctx.state === 'suspended' && ctx.resume) { var r = ctx.resume(); if (r && r.catch) r.catch(function () {}); } if (cur && cur._hiddenPause) { cur._hiddenPause = false; var p = cur.el.play(); if (p && p.catch) p.catch(function () {}); } }
+      } catch (e) {}
+    },
 
     setMusicVolume: function (v) {
       musicVol = clamp(v, 0, 1);
