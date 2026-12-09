@@ -14,9 +14,22 @@ window.HC = window.HC || {};
 
   const S = HC.scenes.battle = {
     enter(p) {
+      this.online = !!p.online; this.game = p.game | 0;
+      if (this.online) {
+        // online: the rival is the other player (their hand comes from the room hello); no AI, fault rule only
+        p = Object.assign({}, p, { timeRule: 'fault', rival: { id: 'online', name: { es: 'RIVAL', en: 'RIVAL' }, short: 'RIVAL', ai: 'medium', pers: null, stage: p.stage || 'arena', cos: p.rcos || {} } });
+        this.netLost = null; this.rematch = [false, false];
+        this.netOffs = [
+          HC.Net.on('close', (e) => { if (!this.netLost) { this.netLost = { reason: e.reason, t: 0 }; A('ui_denied'); } }),
+          HC.Net.on('rematch', () => { this.rematch[1] = true; this.tryRematch(); }),
+          HC.Net.on('start', (m) => HC.scenes.online.launch(m)),
+        ];
+      }
       this.p = p; this.mode = p.mode || 'quick'; this.rival = p.rival; this.toWin = p.toWin || 3; this.timeRule = p.timeRule || 'fault';
       this.stage = new HC.Stage(this.rival.stage || 'arena'); this.stage.showSign = true;
-      this.brain = HC.AI.create(p.difficulty || this.rival.ai || 'medium', this.rival.pers);
+      this.brain = this.online
+        ? { choose: () => 'rock', thinkTime: () => 1e9, hint: () => null, observe() {}, taunt: () => null, report: () => ({}) }
+        : HC.AI.create(p.difficulty || this.rival.ai || 'medium', this.rival.pers);
       const pc = HC.playerCos(), rc = HC.renderCos(this.rival.cos);
       this.P = HC.Hand.create(pc, { x: -200, y: REST_Y, scale: 1.35 });
       this.R = HC.Hand.create(rc, { x: 700, y: REST_Y, scale: 1.35, flip: true });
@@ -45,6 +58,34 @@ window.HC = window.HC || {};
       ]);
       this.mainTask = this.tasks.run(this.main());
     },
+    exit() { (this.netOffs || []).forEach(off => off()); this.netOffs = []; },
+    // online overlays: "waiting for rival" while the other side decides, the room code, and a lost-connection modal
+    drawOnline(ctx) {
+      const UI = HC.UI, enL = HC.Save.data.settings.lang === 'en';
+      F(ctx, (enL ? 'ONLINE ROOM ' : 'SALA ') + (HC.Net.code || ''), 240, 262, { align: 'center', color: C.muted, outline: C.paper });
+      if (this.phase === 'wait' && !this.netLost) {
+        const dots = '.'.repeat(1 + Math.floor(HC.Time.t * 3) % 3);
+        UI.panel(ctx, 160, 222, 160, 16, { fill: C.paper, shadow: 2 });
+        F(ctx, (enL ? 'WAITING FOR RIVAL' : 'ESPERANDO AL RIVAL') + dots, 240, 226, { align: 'center', color: C.ink });
+      }
+      if (this.endMenu && this.rematch[1] && !this.rematch[0]) {
+        UI.panel(ctx, 150, 223, 180, 11, { fill: C.mint, shadow: 1 });
+        F(ctx, enL ? 'YOUR RIVAL WANTS A REMATCH!' : '¡TU RIVAL QUIERE REVANCHA!', 240, 225, { align: 'center', color: C.ink });
+      }
+      if (this.netLost) {
+        UI.dim(ctx, 0.55);
+        UI.panel(ctx, 120, 92, 240, 86, { fill: C.paper, shadow: 4, double: true });
+        const why = { cheat: enL ? 'THE RIVAL SENT AN INVALID MOVE' : 'EL RIVAL ENVIÓ UNA JUGADA INVÁLIDA', left: enL ? 'YOUR RIVAL LEFT THE MATCH' : 'TU RIVAL ABANDONÓ LA PARTIDA', timeout: enL ? 'YOUR RIVAL STOPPED RESPONDING' : 'TU RIVAL DEJÓ DE RESPONDER' }[this.netLost.reason] || (enL ? 'THE CONNECTION WAS LOST' : 'SE PERDIÓ LA CONEXIÓN');
+        UI.banner(ctx, 240, 100, enL ? 'DISCONNECTED' : 'DESCONECTADO', { kind: 'coral', scale: 1 });
+        F(ctx, why, 240, 128, { align: 'center', color: C.ink, maxWidth: 220 });
+        F(ctx, enL ? 'TAP TO GO BACK' : 'TOCA PARA VOLVER', 240, 156, { align: 'center', color: C.ink2 });
+      }
+    },
+    leaveOnline() { HC.Net.leave(); HC.go('online'); },
+    tryRematch() {
+      if (!this.online || !this.rematch[0] || !this.rematch[1] || this.netLost) return;
+      if (HC.Net.role === 'host') { const m = { toWin: this.toWin, game: this.game + 1 }; HC.Net.send('start', m); HC.scenes.online.launch(m); }
+    },
     buildConfirm() {
       const m = new HC.UI.Menu([
         { type: 'button', x: 166, y: 150, w: 70, h: 18, label: () => HC.t('no_btn'), back: true, onClick: () => { this.confirm = null; } },
@@ -54,6 +95,7 @@ window.HC = window.HC || {};
     },
     surrender() {
       const save = HC.Save.data; save.stats.losses++; this.recordResult(false); HC.Save.save();
+      if (this.online) { this.paused = false; this.leaveOnline(); return; }
       this.paused = false; HC.go(this.mode === 'tower' ? 'tower' : 'title');
     },
     recordResult(won) {
@@ -87,26 +129,11 @@ window.HC = window.HC || {};
         this.history.push({ cur: true });
         const res = yield* this.selection();
         const cur = this.history[this.history.length - 1]; cur.cur = false;
-        if (res.fault) {
-          this.faults[0]++; cur.res = 'fault';
-          if (this.streak[0] >= 3) V().text(HC.t('streak_broken'), 120, 104, { scale: 2, color: C.p1, outline: C.ink, dur: 1 });
-          this.streak[0] = 0;
-          A('fault'); HC.Cam.shake(0.3);
-          V().text(HC.t('fault') + ' ' + this.faults[0] + '/3', 240, 92, { scale: 3, color: C.sun, outline: C.ink, shadow: C.ink, dur: 1, shake: 2 });
-          V().text(HC.t('time_up'), 240, 118, { scale: 1, color: C.ink, outline: C.paper, shadow: null, dur: 1, pop: false });
-          this.foulFly = { t: 0, n: this.faults[0] };
-          yield 0.95;
-          if (this.faults[0] >= 3) {
-            this.faults[0] = 0; this.score[1]++; cur.res = 'fault3';
-            A('fault_penalty');
-            V().text(HC.t('faults3').split('!')[0] + '!', 240, 92, { scale: 2, color: C.p1, outline: C.ink, dur: 1.3 });
-            V().text(HC.t('point_for') + this.names[1], 240, 112, { scale: 1, color: C.ink, outline: C.paper, dur: 1.3, pop: false });
-            const pp = this.pipPos(1, this.score[1] - 1); V().chip('+1', 240, 100, pp[0], pp[1], { color: this.sideCol[1] });
-            this.pipPop = { side: 1, t: -0.35 }; this.trackDeficit();
-            if (this.rival.boss) yield* this.gemUp();
-            yield 1.2;
-            if (this.score[1] >= this.toWin) break;
-          }
+        if (res.fault || res.rfault) {
+          cur.res = 'fault';
+          if (res.fault) yield* this.foul(0, cur);
+          if (res.rfault) yield* this.foul(1, cur);
+          if (this.score[0] >= this.toWin || this.score[1] >= this.toWin) break;
           continue;
         }
         const pm = res.p, rm = res.r;
@@ -135,6 +162,28 @@ window.HC = window.HC || {};
       yield* this.ending(this.score[0] >= this.toWin);
     },
 
+    // a side ran out the clock: fault; 3 faults = point to the other side
+    *foul(side, cur) {
+      const other = 1 - side, col = side === 0 ? C.p1 : this.sideCol[1];
+      this.faults[side]++;
+      if (this.streak[side] >= 3) V().text(HC.t('streak_broken'), side === 0 ? 120 : 360, 104, { scale: 2, color: col, outline: C.ink, dur: 1 });
+      this.streak[side] = 0;
+      A('fault'); HC.Cam.shake(0.3);
+      V().text((side === 1 ? 'RIVAL: ' : '') + HC.t('fault') + ' ' + this.faults[side] + '/3', 240, 92, { scale: 3, color: C.sun, outline: C.ink, shadow: C.ink, dur: 1, shake: 2 });
+      V().text(HC.t('time_up'), 240, 118, { scale: 1, color: C.ink, outline: C.paper, shadow: null, dur: 1, pop: false });
+      if (side === 0) this.foulFly = { t: 0, n: this.faults[0] };
+      yield 0.95;
+      if (this.faults[side] >= 3) {
+        this.faults[side] = 0; this.score[other]++; cur.res = 'fault3';
+        A('fault_penalty');
+        V().text(HC.t('faults3').split('!')[0] + '!', 240, 92, { scale: 2, color: col, outline: C.ink, dur: 1.3 });
+        V().text(HC.t('point_for') + this.names[other], 240, 112, { scale: 1, color: C.ink, outline: C.paper, dur: 1.3, pop: false });
+        const pp = this.pipPos(other, this.score[other] - 1); V().chip('+1', 240, 100, pp[0], pp[1], { color: other === 0 ? C.p1 : this.sideCol[1] });
+        this.pipPop = { side: other, t: -0.35 }; this.trackDeficit();
+        if (other === 1 && this.rival.boss) yield* this.gemUp();
+        yield 1.2;
+      }
+    },
     trackDeficit() { this.maxDeficit = Math.max(this.maxDeficit, this.score[1] - this.score[0]); },
     // your points crack the Titan's gauntlet (symmetry with its gems lighting up)
     crackGauntlet() {
@@ -236,6 +285,7 @@ window.HC = window.HC || {};
 
     // ---------- selection ----------
     *selection() {
+      if (this.online) return yield* this.selectionOnline();
       this.phase = 'select';
       this.timer = 20; this.timerDelay = 0.4; this.aiLocked = false; this.selDone = false; this.secLast = 21;
       this.aiMove = this.brain.choose({ round: this.round, myScore: this.score[1], oppScore: this.score[0], toWin: this.toWin });
@@ -256,9 +306,44 @@ window.HC = window.HC || {};
       this.phase = 'wait';
       return fault ? { fault: true } : { p: this.locked, r: this.aiMove };
     },
+    // online round: both players lock a hidden move (hash), then both reveal; the round waits for the slower side
+    *selectionOnline() {
+      const N = HC.Net, g = this.game, r = this.round;
+      this.phase = 'select';
+      this.timer = 20; this.timerDelay = 0.4; this.aiLocked = false; this.selDone = false; this.secLast = 21; this.commit = null; this.sentLock = false;
+      this.tell = null; this.roundTell = null; this.heartT = 0;
+      this.status = [HC.t('choosing'), HC.t('st_thinking')];
+      this.cards.forEach(c => { c.lift = 0; c.dim = 0; });
+      this.locked = null;
+      const buf = this.buffer; this.buffer = null;
+      yield this.tasks.tween(this, { cardsY: 0 }, 0.2, E.outBack);
+      if (buf) this.pick(MOVES.indexOf(buf));
+      yield HC.waitUntil(() => this.selDone || this.netLost);
+      if (!this.sentLock) { this.sentLock = true; N.send('lock', { g, r, fault: true }); }      // ran out of time
+      const mine = this.locked;
+      yield 0.1;
+      yield this.tasks.tween(this, { cardsY: 100 }, 0.15, E.inBack);
+      this.phase = 'wait';
+      if (!N.take('lock', g, r)) this.status[1] = HC.t('st_thinking');
+      const t0 = performance.now();
+      yield HC.waitUntil(() => !!N.take('lock', g, r) || this.netLost || performance.now() - t0 > 40000);
+      const theirs = N.take('lock', g, r);
+      if (!theirs || this.netLost) { if (!this.netLost) { this.netLost = { reason: 'timeout', t: 0 }; N.drop('timeout'); } yield HC.waitUntil(() => false); }
+      if (mine) N.send('reveal', { g, r, m: mine, n: this.commit.nonce });
+      let rm = null;
+      if (!theirs.fault) {
+        yield HC.waitUntil(() => !!N.take('reveal', g, r) || this.netLost);
+        const rv = N.take('reveal', g, r);
+        if (!rv || !N.verify(theirs, rv)) { if (!this.netLost) { this.netLost = { reason: 'cheat', t: 0 }; N.leave(); } yield HC.waitUntil(() => false); }
+        rm = rv.m;
+      }
+      this.aiMove = rm;
+      return { fault: !mine, rfault: !rm, p: mine, r: rm };
+    },
     pick(i) {
       if (this.phase !== 'select' || this.locked || i < 0) return;
       this.locked = MOVES[i]; this.sel = i; this.status[0] = HC.t('st_ready');
+      if (this.online) { this.commit = HC.Net.commit(this.locked); this.sentLock = true; HC.Net.send('lock', { g: this.game, r: this.round, h: this.commit.h }); }
       this.aiThink = Math.min(this.aiThink, this.rival.pers === 'bolo' ? 1.5 : U.rand(0.35, 0.6));
       A('card_select'); A('card_flip');
       const c = this.cards[i]; c.squash = 1;
@@ -276,7 +361,9 @@ window.HC = window.HC || {};
         if (this.hover >= 0 && I.moved && this.sel !== this.hover) { this.sel = this.hover; A('ui_hover'); }
         if (I.pressed && this.hover >= 0) this.pick(this.hover);
       }
-      if (!this.aiLocked) {
+      if (this.online) {
+        if (!this.aiLocked && HC.Net.take('lock', this.game, this.round)) { this.aiLocked = true; this.status[1] = HC.t('st_ready'); A('card_select', { vol: 0.6 }); }
+      } else if (!this.aiLocked) {
         this.aiThink -= dt;
         if (this.aiThink <= 0 && this.timer < 19.7) {
           this.aiLocked = true; this.status[1] = HC.t('st_ready'); A('card_select', { vol: 0.6 });
@@ -291,10 +378,11 @@ window.HC = window.HC || {};
         if (this.timer <= 0) {
           this.timer = 0;
           if (!this.locked && this.timeRule === 'random') this.pick(U.randi(0, 2));
-          this.aiLocked = true; this.selDone = true;
+          if (!this.online) this.aiLocked = true;
+          this.selDone = true;
         }
       }
-      if (this.locked && this.aiLocked && !this.selDone) this.selDone = true;
+      if (this.locked && (this.aiLocked || this.online) && !this.selDone) this.selDone = true;
       this.cards.forEach((c, i) => {
         const target = this.locked ? (this.locked === c.move ? 12 : -8) : (i === this.sel ? 6 : 0);
         c.lift += (target - c.lift) * Math.min(1, dt * 16);
@@ -525,7 +613,11 @@ window.HC = window.HC || {};
     buildEndMenu(won) {
       const items = [];
       const B = (label, fn, o) => items.push(Object.assign({ type: 'button', w: 140, h: 22, label, onClick: fn }, o || {}));
-      if (this.mode === 'tower') {
+      if (this.online) {
+        B(() => this.rematch[0] ? (HC.Save.data.settings.lang === 'en' ? 'WAITING...' : 'ESPERANDO...') : HC.t('rematch') + ' (R)', () => { if (this.rematch[0]) return; this.rematch[0] = true; HC.Net.send('rematch'); A('card_select'); this.tryRematch(); }, { primary: true });
+        B(() => HC.t('change_hand'), () => { HC.Net.leave(); HC.go('workshop', { back: 'online' }); });
+        B(() => HC.Save.data.settings.lang === 'en' ? 'LEAVE ROOM' : 'SALIR DE LA SALA', () => this.leaveOnline(), { back: true });
+      } else if (this.mode === 'tower') {
         const idx = HC.RIVALS.indexOf(this.rival);
         if (won && idx < HC.RIVALS.length - 1) B(() => HC.t('next_floor'), () => HC.go('tower', { autoFloor: idx + 1 }), { primary: true });
         if (!won) B(() => HC.t('retry') + ' (R)', () => HC.go('battle', Object.assign({}, this.p, { short: true })), { primary: true });
@@ -545,6 +637,8 @@ window.HC = window.HC || {};
     update(dt, rdt) {
       const I = HC.Input;
       if (this.confirm) { this.confirmMenu.update(rdt); if (I.keyPressed('Escape')) this.confirm = null; return; }
+      if (this.online && this.netLost) { this.netLost.t += rdt; if (this.netLost.t > 0.4 && (I.pressed || I.keyPressed('Enter', 'Space', 'Escape'))) { HC.Net.leave(true); HC.go('online', { error: { type: this.netLost.reason } }); } return; }
+      if (this.online && I.keyPressed('Escape') && this.phase !== 'end') { this.confirm = { text: HC.Save.data.settings.lang === 'en' ? 'LEAVE THE ONLINE MATCH?' : '¿ABANDONAR LA PARTIDA ONLINE?', yes: () => this.surrender() }; this.confirmMenu = this.buildConfirm(); return; }
       if (I.keyPressed('Escape') && this.phase !== 'end' && this.phase !== 'intro') { this.paused = !this.paused; A(this.paused ? 'ui_click' : 'ui_back'); if (this.paused) this.pauseMenu.focus = 0; }
       if (this.paused) { this.pauseMenu.update(rdt); return; }
       if (this.phase === 'intro' && !this.skipped && (I.pressed || I.keyPressed('Enter', 'Space', 'Escape'))) this.skipIntro();
@@ -603,6 +697,7 @@ window.HC = window.HC || {};
       if (this.phase === 'intro' && this.P.visible && Math.floor(HC.Time.t * 2) % 2) F(ctx, 'ENTER >>', 472, 258, { align: 'right', color: C.ink, outline: C.paper });
       if (this.paused) this.drawPause(ctx);
       if (this.confirm) this.drawConfirm(ctx);
+      if (this.online) this.drawOnline(ctx);
     },
 
     // art-directed impact frame: ink screen, winner as white silhouette, loser in result colour (3 frames)
@@ -873,11 +968,11 @@ window.HC = window.HC || {};
       UI.panel(ctx, 84, y0 + 86, 312, 32, { fill: C.sunL, shadow: 1, top: false });
       F(ctx, HC.t('report'), 90, y0 + 89, { color: C.rasp });
       F(ctx, HC.t('best_streak') + ' ' + this.bestStreak, 390, y0 + 89, { align: 'right', color: C.ink2 });
-      const l1 = HC.t('rep_read').replace('{A}', r.aiWins || 0).replace('{D}', r.decided || 0) + (r.tells ? '   ' + HC.t('rep_tells').replace('{H}', r.honestTells).replace('{T}', r.tells) : '');
+      const l1 = this.online ? (HC.Save.data.settings.lang === 'en' ? 'ONLINE MATCH - ROUNDS PLAYED: ' : 'PARTIDA ONLINE - RONDAS JUGADAS: ') + this.history.filter(h => h.p).length : HC.t('rep_read').replace('{A}', r.aiWins || 0).replace('{D}', r.decided || 0) + (r.tells ? '   ' + HC.t('rep_tells').replace('{H}', r.honestTells).replace('{T}', r.tells) : '');
       let l2;
       if (r.winStay != null && r.winStay >= 60) l2 = HC.t('rep_winstay').replace('{P}', r.winStay);
       else if (r.loseShift != null && r.loseShift >= 70) l2 = HC.t('rep_loseshift').replace('{P}', r.loseShift);
-      else l2 = HC.t('rep_fav').replace('{M}', HC.t(r.fav || fav)).replace('{P}', r.favPct || 0);
+      else l2 = HC.t('rep_fav').replace('{M}', HC.t(r.fav || fav)).replace('{P}', r.favPct || Math.round(100 * mv[fav] / Math.max(1, mv.rock + mv.paper + mv.scissors)));
       if (this.reads.read || this.reads.fooled) l2 += '   ' + HC.t('rep_reads').replace('{R}', this.reads.read).replace('{F}', this.reads.fooled);
       F(ctx, l1, 90, y0 + 99, { color: C.ink }); F(ctx, l2, 90, y0 + 108, { color: C.ink });
       if (this.endQuote && !this.unlocks) {

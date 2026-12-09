@@ -47,7 +47,12 @@ window.HC = window.HC || {};
     enter() { this.t = 0; },
     update(dt) {
       this.t += dt; HC.VFX.update(dt);
-      if (HC.Input.anyPressed && this.t > 0.3) { HC.Audio && HC.Audio.init(); A('go'); HC.go('title'); }
+      if (HC.Input.anyPressed && this.t > 0.3) {
+        HC.Audio && HC.Audio.init(); A('go');
+        // invite link (?sala=CODE): straight to the join screen
+        if (HC.pendingRoom) { const code = HC.pendingRoom; HC.pendingRoom = null; try { history.replaceState(null, '', location.pathname); } catch (e) { /* file:// */ } HC.go('online', { join: code }); }
+        else HC.go('title');
+      }
     },
     draw(ctx) {
       // the definitive poster, with its pastel rays continuing to the screen edges
@@ -102,7 +107,7 @@ window.HC = window.HC || {};
         B(() => HC.t('tower'), () => HC.go('tower'), { kind: 'secondary', icon: menuIcon('tower') }),
         B(() => HC.t('myhand'), () => HC.go('workshop', { back: 'title' }), { kind: 'mint', icon: menuIcon('hand') }),
         B(() => HC.t('how_to'), () => HC.go('howto', { next: 'title' }), { icon: menuIcon('how') }),
-        B(() => HC.t('online'), () => {}, { disabled: true, tag: HC.t('soon'), icon: menuIcon('online') }),
+        B(() => HC.t('online'), () => HC.go('online'), { kind: 'lav', icon: menuIcon('online') }),
         B(() => HC.t('settings'), () => HC.go('settings'), { icon: menuIcon('settings') }),
       ];
       let yy = 52;
