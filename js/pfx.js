@@ -8,7 +8,7 @@ window.HC = window.HC || {};
   const L = window.PFXLIB;
   const KEY = 'hc_pfx';
   const live = [];
-  let enabled = localStorage.getItem(KEY) !== '0';
+  let enabled = true; try { enabled = localStorage.getItem(KEY) !== '0'; } catch (e) { /* storage blocked */ }
 
   // brand move ramps (dark -> bright), brand/tokens.json: rock = coral, paper = gold, scissors = turquoise, draw = lavender
   const RAMPS = {
@@ -31,7 +31,7 @@ window.HC = window.HC || {};
     on() { return !!L && enabled; },
     toggle() {
       enabled = !enabled;
-      localStorage.setItem(KEY, enabled ? '1' : '0');
+      try { localStorage.setItem(KEY, enabled ? '1' : '0'); } catch (e) { /* storage blocked */ }
       if (HC.VFX) HC.VFX.text(enabled ? 'PIXELFX ON' : 'PIXELFX OFF', 240, 40, { scale: 2, color: '#FEC951', outline: '#401931', dur: 0.9, layer: 'top' });
     },
     /** play(name, x, y, options, comp): name is a key of PFXLIB.fx; comp = { hot, cut, ink } for the compositor */

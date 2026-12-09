@@ -160,9 +160,10 @@ window.HC = window.HC || {};
     update(dt, rdt) {
       this.t += rdt; this.stage.update(dt);
       const I = HC.Input;
-      if (I.keyPressed('Escape')) { A('ui_back'); this.finish(); return; }
+      if (I.keyPressed('Escape')) { A('ui_back'); HC.Save.data.settings.howSeen = true; HC.Save.save(); HC.go(this.p.next === 'settings' ? 'settings' : 'title'); return; }
+      const backTap = I.pressed && I.x < 160 && this.page > 0;
+      if (backTap || (I.keyPressed('ArrowLeft', 'KeyA') && this.page > 0)) { this.page--; this.t = 0; A('ui_back'); return; }
       if (I.pressed || I.keyPressed('Enter', 'Space', 'ArrowRight', 'KeyD')) { A('ui_click'); this.page++; this.t = 0; if (this.page > 2) this.finish(); }
-      if (I.keyPressed('ArrowLeft', 'KeyA') && this.page > 0) { this.page--; A('ui_back'); }
     },
     draw(ctx) {
       this.stage.draw(ctx); HC.UI.dim(ctx, 0.5);
@@ -281,7 +282,12 @@ window.HC = window.HC || {};
          { type: 'button', label: () => HC.t('how_to'), onClick: () => HC.go('howto', { next: 'settings' }) }],
         [{ type: 'button', label: () => HC.t('credits'), onClick: () => { this.credits = true; } },
          { type: 'button', kind: 'danger', label: () => this.resetArm > 0 ? HC.t('reset_q') : HC.t('reset'), onClick: () => {
-           if (this.resetArm > 0) { HC.Save.reset(); this.resetArm = 0; A('fault_penalty'); HC.Cam.shake(0.4); } else { this.resetArm = 3; A('ui_denied'); }
+           if (this.resetArm > 0) {
+             HC.Save.reset(); this.resetArm = 0; A('fault_penalty'); HC.Cam.shake(0.4);
+             const S2 = HC.Save.data.settings; HC.applyCRT(S2.crt);
+             if (HC.Audio) { HC.Audio.setMusicVolume(S2.music); HC.Audio.setSfxVolume(S2.sfx); }
+             const keep = this.tab; this.build(); this.tab = keep;
+           } else { this.resetArm = 3; A('ui_denied'); }
          } }],
       ][this.tab];
       tabs.forEach((it, i) => { it.x = 130; it.y = 72 + i * 26; it.w = 220; it.h = 20; });

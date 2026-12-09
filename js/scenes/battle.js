@@ -333,9 +333,12 @@ window.HC = window.HC || {};
       if (mine) N.send('reveal', { g, r, m: mine, n: this.commit.nonce });
       let rm = null;
       if (!theirs.fault) {
-        yield HC.waitUntil(() => !!N.take('reveal', g, r) || this.netLost);
+        const t1 = performance.now();
+        yield HC.waitUntil(() => !!N.take('reveal', g, r) || this.netLost || performance.now() - t1 > 40000);
         const rv = N.take('reveal', g, r);
-        if (!rv || !N.verify(theirs, rv)) { if (!this.netLost) { this.netLost = { reason: 'cheat', t: 0 }; N.leave(); } yield HC.waitUntil(() => false); }
+        if (!rv && !this.netLost) { this.netLost = { reason: 'timeout', t: 0 }; N.drop('timeout'); }
+        if (this.netLost) yield HC.waitUntil(() => false);
+        if (!N.verify(theirs, rv)) { this.netLost = { reason: 'cheat', t: 0 }; N.leave(); yield HC.waitUntil(() => false); }
         rm = rv.m;
       }
       this.aiMove = rm;
@@ -593,7 +596,7 @@ window.HC = window.HC || {};
         save.stats.quickWins = (save.stats.quickWins || 0) + 1;
         for (const [n, id] of [[3, 'q3'], [10, 'q10'], [25, 'q25']]) if (save.stats.quickWins >= n && !save.unlocked[id]) {
           save.unlocked[id] = true;
-          const items = []; for (const cat of ['base', 'tone', 'wrist']) for (const it of HC.CATALOG[cat]) if (it.unlock === id) items.push(HC.tn(it.name));
+          const items = []; for (const cat of Object.keys(HC.CATALOG)) for (const it of HC.CATALOG[cat]) if (it.unlock === id) items.push(HC.tn(it.name));
           this.unlocks = { items, t: 0 }; A('unlock');
         }
         HC.Save.save();
@@ -603,10 +606,10 @@ window.HC = window.HC || {};
         if (!save.unlocked[this.rival.id]) {
           save.unlocked[this.rival.id] = true;
           const items = [];
-          for (const cat of ['base', 'tone', 'wrist']) for (const it of HC.CATALOG[cat]) if (it.unlock === this.rival.id) items.push(HC.tn(it.name));
+          for (const cat of Object.keys(HC.CATALOG)) for (const it of HC.CATALOG[cat]) if (it.unlock === this.rival.id) items.push(HC.tn(it.name));
           this.unlocks = { items, t: 0 }; A('unlock');
         }
-        if (idx + 1 > save.tower.beaten) save.tower.beaten = idx + 1;
+        if (idx === save.tower.beaten) save.tower.beaten = idx + 1;
         HC.Save.save();
       }
       this.buildEndMenu(won);
@@ -637,7 +640,11 @@ window.HC = window.HC || {};
     // ---------- frame ----------
     update(dt, rdt) {
       const I = HC.Input;
-      if (this.confirm) { this.confirmMenu.update(rdt); if (I.keyPressed('Escape')) this.confirm = null; return; }
+      if (this.confirm) {
+        this.confirmMenu.update(rdt); if (I.keyPressed('Escape')) this.confirm = null;
+        if (!this.online) return;
+        I.pressed = false; I.keysPressed.clear();     // online: the match keeps running (and the clock ticking) under the dialog
+      }
       // on-screen pause button (touch screens have no Escape key): same as pressing Escape
       const pb = PAUSE_BTN, pauseTap = I.pressed && !this.paused && this.phase !== 'end' && this.phase !== 'intro' && I.x >= pb.x - 3 && I.x < pb.x + pb.w + 3 && I.y >= pb.y - 3 && I.y < pb.y + pb.h + 3;
       if (pauseTap) { I.pressed = false; I.keysPressed.add('Escape'); }
@@ -988,11 +995,11 @@ window.HC = window.HC || {};
         F(ctx, '"' + this.endQuote + '"  - ' + this.names[1], 240, y0 + 126, { align: 'center', color: C.ink, maxWidth: 300 });
       }
       if (this.unlocks) {
-        const u = this.unlocks; const uh = 18 + u.items.length * 9;
-        UI.panel(ctx, 140, y0 + 122, 200, uh, { fill: C.sun, shadow: 2 });
+        const u = this.unlocks, lines = HC.Font.wrap(u.items.join(' - '), 290).slice(0, 3), uh = 18 + lines.length * 9;
+        UI.panel(ctx, 90, y0 + 122, 300, uh, { fill: C.sun, shadow: 2 });
         F(ctx, HC.t('unlocked'), 240, y0 + 126, { align: 'center', color: C.ink });
-        u.items.forEach((s, i) => F(ctx, s, 240, y0 + 136 + i * 9, { align: 'center', color: C.p1d }));
-        UI.sparkle(ctx, 146, y0 + 124, 3, C.paper); UI.sparkle(ctx, 334, y0 + 124, 3, C.paper);
+        lines.forEach((s, i) => F(ctx, s, 240, y0 + 136 + i * 9, { align: 'center', color: C.p1d }));
+        UI.sparkle(ctx, 96, y0 + 124, 3, C.paper); UI.sparkle(ctx, 384, y0 + 124, 3, C.paper);
       }
       this.endMenu.draw(ctx);
     },

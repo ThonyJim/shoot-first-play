@@ -9,6 +9,9 @@ window.HC = window.HC || {};
   const tabRect = (i) => i < 4 ? { x: 228 + i * 61, y: 28, w: 59, h: 14 } : { x: 228 + (i - 4) * 49, y: 43, w: 47, h: 13 };
   const DY = 12;                                   // content starts below the second tab row
   const GX = 234, GY = 52 + DY, CELL = 8, VIS = 12;
+  // list scroll buttons (touch / mouse): up and down at the right edge of the list
+  const SCR_UP = { x: 465, y: 50 + DY, w: 10, h: 14 }, SCR_DN = { x: 465, y: 223, w: 10, h: 14 };
+  const inBox = (I, b) => I.x >= b.x - 2 && I.x < b.x + b.w + 2 && I.y >= b.y - 2 && I.y < b.y + b.h + 2;
 
   const STAMPS = {
     rayo: ['................', '.........kkkk...', '........kyyyk...', '.......kyyyk....', '......kyyyk.....', '.....kyyyykkk...', '....kyyyyyyyk...', '...kkkkyyyyk....', '......kyyyk.....', '.....kyyyk......', '....kyyyk.......', '...kyyk.........', '..kyk...........', '..kk............', '................', '................'],
@@ -23,6 +26,8 @@ window.HC = window.HC || {};
     enter(p) {
       this.back = (p && p.back) || 'title';
       this.t = 0; this.tab = 0; this.tool = 'pencil'; this.ink = 1; this.painting = false; this.listScroll = 0; this.undo = [];
+      this.wheel = 0; this._wheel = (e) => { this.wheel += Math.sign(e.deltaY); };
+      window.addEventListener('wheel', this._wheel, { passive: true });
       HC.Audio && HC.Audio.playMusic('menu');
       this.stage = new HC.Stage('dojo');
       const cos = HC.Save.data.cos;
@@ -59,15 +64,15 @@ window.HC = window.HC || {};
         const L = HC.Save.data.settings.lang;
         const tools = [['pencil', () => HC.t('pencil')], ['eraser', () => HC.t('eraser')]];
         tools.forEach(([id, lab], i) => items.push({ type: 'button', x: 370 + i * 50, y: 54 + DY, w: 46, h: 14, label: lab, tool: id, onClick: () => { this.tool = id; } }));
-        Object.keys(STAMPS).forEach((s, i) => items.push({ type: 'button', x: 370 + (i % 2) * 50, y: 144 + DY + Math.floor(i / 2) * 18, w: 46, h: 14, label: () => STAMP_NAMES[s][HC.Save.data.settings.lang] || STAMP_NAMES[s].es, onClick: () => this.stamp(s) }));
-        items.push({ type: 'button', x: 370, y: 186 + DY, w: 46, h: 14, label: () => (HC.Save.data.settings.lang === 'en' ? 'UNDO' : 'DESHACER'), onClick: () => this.doUndo() });
-        items.push({ type: 'button', x: 420, y: 186 + DY, w: 46, h: 14, kind: 'danger', label: () => HC.t('clear'), onClick: () => { this.pushUndo(); cos.tattoo.fill(0); this.refresh(); A('stamp'); } });
+        Object.keys(STAMPS).forEach((s, i) => items.push({ type: 'button', x: 370 + (i % 2) * 50, y: 144 + DY + Math.floor(i / 2) * 18, w: 48, h: 14, label: () => STAMP_NAMES[s][HC.Save.data.settings.lang] || STAMP_NAMES[s].es, onClick: () => this.stamp(s) }));
+        items.push({ type: 'button', x: 370, y: 186 + DY, w: 48, h: 14, label: () => (HC.Save.data.settings.lang === 'en' ? 'UNDO' : 'DESHACER'), onClick: () => this.doUndo() });
+        items.push({ type: 'button', x: 420, y: 186 + DY, w: 48, h: 14, kind: 'danger', label: () => HC.t('clear'), onClick: () => { this.pushUndo(); cos.tattoo.fill(0); this.refresh(); A('stamp'); } });
       } else {
         const list = HC.CATALOG[tab];
         list.forEach((it, i) => {
           const unlocked = HC.Save.isUnlocked(it);
           items.push({
-            type: 'custom', x: 232, y: 50 + DY + i * 14, w: 236, h: 13, item: it, disabled: !unlocked,
+            type: 'custom', x: 232, y: 50 + DY + i * 14, w: 230, h: 13, item: it, disabled: !unlocked,
             onClick: () => this.equip(tab, it),
             draw: (ctx, x, y, w, h, focused) => this.drawRow(ctx, tab, it, x, y, w, h, focused, unlocked),
           });
@@ -161,9 +166,22 @@ window.HC = window.HC || {};
           if (cos.tattoo[gy * 16 + gx] !== v) { cos.tattoo[gy * 16 + gx] = v; this.hand.cos = HC.playerCos(); A('pencil'); }
         }
       }
+      // scroll the list: tap the arrows (3 rows) or use the mouse wheel (1 row); focus stays inside the visible rows
+      if (TABS[this.tab] !== 'tattoo' && this.menu.items.length > VIS) {
+        let d = 0;
+        if (I.pressed && inBox(I, SCR_UP)) { d = -3; I.pressed = false; }
+        if (I.pressed && inBox(I, SCR_DN)) { d = 3; I.pressed = false; }
+        if (this.wheel) { d += this.wheel; this.wheel = 0; }
+        if (d) {
+          const n = this.menu.items.length;
+          this.listScroll = U.clamp(this.listScroll + d, 0, n - VIS);
+          this.menu.focus = U.clamp(this.menu.focus, this.listScroll, this.listScroll + VIS - 1); A('ui_hover');
+        }
+      } else this.wheel = 0;
       this.menu.update(rdt);
       this.layoutList();
     },
+    exit() { window.removeEventListener('wheel', this._wheel); },
     // scrolling list: 13 visible rows, keep the focused row in view
     layoutList() {
       if (TABS[this.tab] === 'tattoo') return;
@@ -190,7 +208,8 @@ window.HC = window.HC || {};
       poses.forEach(([p, lab], i) => {
         const x = 6 + i * 54, act = this.poseName === p;
         UI.panel(ctx, x, 236, 52, 16, { fill: act ? C.sun : C.paper, shadow: act ? 1 : 2 });
-        if (p !== 'flex') { UI.glyph(ctx, p, x + 3, 240, HC.MOVE_COL[p], null); F(ctx, lab, x + 14, 240, { color: C.ink }); }
+        if (p !== 'flex' && HC.Font.measure(lab) <= 36) { UI.glyph(ctx, p, x + 3, 240, HC.MOVE_COL[p], null); F(ctx, lab, x + 14, 240, { color: C.ink }); }
+        else if (p !== 'flex') F(ctx, lab, x + 26, 240, { align: 'center', color: C.ink });
         else F(ctx, lab, x + 26, 240, { align: 'center', color: C.ink });
       });
       // header
@@ -209,10 +228,14 @@ window.HC = window.HC || {};
         ctx.save(); ctx.beginPath(); ctx.rect(228, 48 + DY, 246, 184 - DY); ctx.clip(); this.menu.draw(ctx); ctx.restore();
         const n = this.menu.items.length;
         if (n > VIS) {
-          const blink = Math.floor(t * 3) % 2, top = 50 + DY, hh = 182 - DY;
-          if (this.listScroll > 0 && blink) { ctx.fillStyle = C.ink; for (let k = 0; k < 4; k++) ctx.fillRect(468 - k, top - 4 + k, 1 + k * 2, 1); }
-          if (this.listScroll + VIS < n && blink) { ctx.fillStyle = C.ink; for (let k = 0; k < 4; k++) ctx.fillRect(468 - 3 + k, 236 + k, 7 - k * 2, 1); }
-          ctx.fillStyle = C.grey; ctx.fillRect(472, top, 2, hh); ctx.fillStyle = C.ink2; ctx.fillRect(472, top + Math.round(hh * this.listScroll / n), 2, Math.round(hh * VIS / n));
+          // arrow buttons + track
+          const tTop = SCR_UP.y + SCR_UP.h + 2, tH = SCR_DN.y - 2 - tTop;
+          ctx.fillStyle = C.grey; ctx.fillRect(469, tTop, 2, tH); ctx.fillStyle = C.ink2; ctx.fillRect(469, tTop + Math.round(tH * this.listScroll / n), 2, Math.max(4, Math.round(tH * VIS / n)));
+          [[SCR_UP, -1, this.listScroll > 0], [SCR_DN, 1, this.listScroll + VIS < n]].forEach(([b, dir, on]) => {
+            const yy = UI.button3d(ctx, b.x, b.y, b.w, b.h - 2, on ? 'secondary' : 'disabled', 'normal', { sparkles: false });
+            ctx.fillStyle = on ? C.ink : C.grey2; const cy = yy + 4;
+            for (let k = 0; k < 3; k++) ctx.fillRect(b.x + 5 - k, dir < 0 ? cy + k : cy + 2 - k, 1 + k * 2, 1);
+          });
         }
       }
       F(ctx, 'Q < > E', 474, 9, { align: 'right', color: C.ink2, outline: C.paper });

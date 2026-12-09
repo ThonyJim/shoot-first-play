@@ -223,7 +223,7 @@ window.HC = window.HC || {};
       win_round: 'YOU WIN THE ROUND!', lose_round: 'YOU LOSE THE ROUND', tie: 'DRAW!', victory: 'VICTORY!', defeat: 'DEFEAT', perfect: 'PERFECT!',
       rematch: 'REMATCH', change_hand: 'CHANGE HAND', menu: 'MENU', next_floor: 'NEXT FLOOR', retry: 'RETRY', to_map: 'MAP',
       floor: 'FLOOR', boss: 'FINAL BOSS', locked: 'LOCKED', unlocked: 'UNLOCKED!', climb: 'CLIMB', tower_title: 'THE TOWER OF THE PALM', tower_done: 'YOU CONQUERED THE TOWER!',
-      body: 'BODY', color: 'COLOR', tattoo: 'TATTOO', nails: 'NAILS', ring: 'RING', bracelet: 'BRACELET', sleeve: 'SLEEVE', trail: 'TRAIL', wrist: 'WRIST', workshop: 'HAND WORKSHOP', save: 'SAVE', flex: 'FLEX',
+      body: 'BODY', color: 'COLOR', tattoo: 'TATTOO', nails: 'NAILS', ring: 'RING', bracelet: 'BANGLE', sleeve: 'SLEEVE', trail: 'TRAIL', wrist: 'WRIST', workshop: 'HAND WORKSHOP', save: 'SAVE', flex: 'FLEX',
       pencil: 'PENCIL', eraser: 'ERASE', clear: 'CLEAR', stamps: 'STAMPS', unlock_by: 'BEAT ', in_tower: ' IN THE TOWER',
       music: 'MUSIC', sfx: 'SFX', language: 'LANGUAGE', crt: 'CRT FILTER', credits: 'CREDITS', reset: 'RESET PROGRESS', reset_q: 'SURE? PRESS AGAIN', on: 'ON', off: 'OFF',
       defaults: 'DEFAULT RULES', rotate: 'ROTATE YOUR DEVICE', vs: 'VS', online_msg: 'PRIVATE ROOMS WITH A\nONE-TIME CODE',
@@ -249,7 +249,15 @@ window.HC = window.HC || {};
         const raw = localStorage.getItem(KEY);
         if (raw) { const d = JSON.parse(raw); const def = defaults(), D = defaults(); this.data = Object.assign(def, d); this.data.settings = Object.assign(D.settings, d.settings || {}); this.data.cos = Object.assign(D.cos, d.cos || {}); this.data.stats = Object.assign(D.stats, d.stats || {}); this.data.tower = Object.assign(D.tower, d.tower || {}); this.data.records = d.records || {}; }
       } catch (e) { this.data = defaults(); }
-      if (this.data.cos.tattoo && !(this.data.cos.tattoo instanceof Uint8Array)) this.data.cos.tattoo = Uint8Array.from(this.data.cos.tattoo);
+      // repair a damaged / hand-edited save: wrong types fall back to the defaults instead of breaking screens
+      const def = defaults(), obj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+      for (const k of ['settings', 'cos', 'stats', 'tower', 'unlocked', 'records']) if (!obj(this.data[k])) this.data[k] = def[k];
+      if (!obj(this.data.stats.moves)) this.data.stats.moves = def.stats.moves;
+      if (!obj(this.data.tower.attempts)) this.data.tower.attempts = {};
+      if (typeof this.data.tower.beaten !== 'number') this.data.tower.beaten = 0;
+      if (!obj(this.data.cos.nails)) this.data.cos.nails = { style: 'natural' };
+      const tat = this.data.cos.tattoo;
+      if (tat && !(tat instanceof Uint8Array)) this.data.cos.tattoo = Array.isArray(tat) && tat.length === 256 ? Uint8Array.from(tat) : null;
       return this.data;
     },
     save() {

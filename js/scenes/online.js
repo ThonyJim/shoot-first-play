@@ -125,7 +125,7 @@ window.HC = window.HC || {};
         items.push(B(L('VOLVER', 'BACK'), () => this.cancel(), { back: true, kind: 'ghost', x: 200, y: 224, w: 80, h: 16 }));
         this._paste = (e) => { const s = HC.Net.cleanCode((e.clipboardData || window.clipboardData).getData('text').split('sala=').pop()); if (s) { this.typed = s; A('card_flip'); } };
         window.addEventListener('paste', this._paste);
-        this.menu = new HC.UI.Menu(items); this.menu.focus = KEYS.length + 1; return;
+        this.menu = new HC.UI.Menu(items, { noLetterNav: true }); this.menu.focus = KEYS.length + 1; return;
       } else if (this.view === 'connecting' || this.view === 'lobby') {
         items = [B(L('SALIR', 'LEAVE'), () => this.cancel(), { back: true, kind: 'ghost', x: 180, y: 214, w: 120, h: 18 })];
       } else if (this.view === 'error') {
@@ -136,15 +136,17 @@ window.HC = window.HC || {};
       this.menu = new HC.UI.Menu(items); this.menu.focus = 0;
     },
     update(dt, rdt) {
-      this.t += rdt; this.stage.update(dt); HC.VFX.update(dt); this.menu.update(rdt);
+      this.t += rdt; this.stage.update(dt); HC.VFX.update(dt);
       if (this.toast && (this.toast.t -= rdt) <= 0) this.toast = null;
       const I = HC.Input, N = HC.Net;
       if (I.keyPressed('Escape')) { if (this.view === 'menu') { A('ui_back'); HC.go('title'); } else this.cancel(); return; }
+      // physical keyboard on the join screen: letters type, Backspace deletes, Enter joins (handled before the menu)
       if (this.view === 'join') {
         for (const k of KEYS) if (I.keyPressed(/\d/.test(k) ? 'Digit' + k : 'Key' + k) || (/\d/.test(k) && I.keyPressed('Numpad' + k))) this.typeKey(k);
         if (I.keyPressed('Backspace')) { this.typed = this.typed.slice(0, -1); A('ui_back'); }
-        if (I.keyPressed('Enter', 'NumpadEnter') && this.typed.length === N.CODE_LEN) this.doJoin();
+        if (I.keyPressed('Enter', 'NumpadEnter')) { I.keysPressed.delete('Enter'); I.keysPressed.delete('NumpadEnter'); this.doJoin(); return; }
       }
+      this.menu.update(rdt);
       if (this.view === 'hosting' && N.state === 'hosting' && N.expiresAt && N.secondsLeft() <= 0) this.showError({ type: 'expired' });
       // host: once the guest's hand arrived, start the match with the host's format
       if (this.startT > 0 && (this.startT -= rdt) <= 0 && N.state === 'connected' && N.role === 'host') {

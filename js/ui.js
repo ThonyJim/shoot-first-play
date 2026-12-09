@@ -360,8 +360,9 @@ window.HC = window.HC || {};
     update(dt) {
       this.t += dt; if (!this.active) return;
       const items = this.items, horiz = this.opt.horizontal;
-      if (I.keyPressed(horiz ? 'ArrowLeft' : 'ArrowUp', horiz ? 'KeyA' : 'KeyW')) this.move(-1);
-      if (I.keyPressed(horiz ? 'ArrowRight' : 'ArrowDown', horiz ? 'KeyD' : 'KeyS')) this.move(1);
+      const nl = this.opt.noLetterNav;
+      if (I.keyPressed(horiz ? 'ArrowLeft' : 'ArrowUp', nl ? '-' : horiz ? 'KeyA' : 'KeyW')) this.move(-1);
+      if (I.keyPressed(horiz ? 'ArrowRight' : 'ArrowDown', nl ? '-' : horiz ? 'KeyD' : 'KeyS')) this.move(1);
       if (I.moved || I.pressed) for (let i = 0; i < items.length; i++) if (!items[i].skip && !items[i].hidden && this.hit(items[i])) { if (this.focus !== i) { this.focus = i; if (!items[i].disabled) HC.Audio && HC.Audio.sfx('ui_hover'); } }
       const it = items[this.focus]; if (!it || it.hidden) return;
       if (it.type === 'select' || it.type === 'slider') {

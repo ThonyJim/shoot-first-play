@@ -248,7 +248,8 @@ window.HC = window.HC || {};
     else if (HC.Time.slowmo > 0) { HC.Time.slowmo -= rdt; wdt = rdt * HC.Time.slowmoScale; }
     HC.Time.wdt = wdt; HC.Time.rdt = rdt;
     Cam.update(rdt);
-    const blocked = HC.portrait && current && HC.currentName !== 'boot';
+    // portrait: block and pause the game until the phone is turned, except online (the rival's clock keeps going)
+    const blocked = HC.portrait && current && HC.currentName !== 'boot' && !current.online;
     if (current) {
       if (trans.phase !== 1 && !blocked) {
         if (!current.paused) current.tasks.update(wdt);

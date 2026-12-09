@@ -95,7 +95,7 @@ window.HC = window.HC || {};
         ctx.drawImage(av ? this.icons[i].ic : this.icons[i].sil, TX + TW - 60, y + 2);
         if (done) UI.check(ctx, TX + 18, y + 8, C.win);
         else if (!av) { UI.lock(ctx, TX + 20, y + 8, C.ink2); F(ctx, '???', TX + 34, y + 9, { color: C.ink2 }); }
-        else F(ctx, r.short, TX + 18, y + 9, { color: C.ink, maxWidth: 50 });
+        else { const tight = HC.Font.measure(r.short) > 40; F(ctx, r.short, TX + 18, y + 9, { color: C.ink, spacing: tight ? 0 : 1, outline: selected ? C.sun : C.paper }); }
         if (selected) { const ax = TX - 13 + Math.round(Math.sin(t * 6) * 2); ctx.fillStyle = C.ink; for (let k = 0; k < 5; k++) ctx.fillRect(ax + k, y + 7 + k, 1, 10 - k * 2); }
       }
       // ground

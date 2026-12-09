@@ -12,6 +12,8 @@ window.HC = window.HC || {};
   function beats(a, b) { return IDX[a] === (IDX[b] + 1) % 3; }
   function outcome(a, b) { return a === b ? 0 : beats(a, b) ? 1 : -1; } // from a's view
 
+  // English taunts (same order as each personality's Spanish list)
+  const TAUNTS_EN = {"default": {"win": ["Read you!", "Point for me!", "Is that all?", "Too easy."], "lose": ["Beginner's luck.", "Well played...", "Won't happen again.", "Grr!"], "tie": ["Great minds...", "Again.", "Tie!", "Interesting..."]}, "novato": {"win": ["Wait, I WON?!", "Yes, yes, yes!", "Heh... luck?"], "lose": ["Oh no!", "My hands are shaking...", "Phew, so nervous."], "tie": ["Now what?", "So close!", "Uh... again?"]}, "artista": {"win": ["A masterpiece!", "Pure inspiration.", "Art always wins."], "lose": ["A smudge on the canvas.", "Nobody gets my art.", "Hmm, needs more color."], "tie": ["Same brush.", "A mirror... how poetic.", "Perfect symmetry."]}, "bolo": {"win": ["Saw it coming ages ago.", "Easy, kid.", "Patience and a steady hand.", "I let you believe."], "lose": ["Relax... it's all part of the plan.", "Uh-huh. I know you now.", "Don't rush."], "tie": ["We think alike, eh?", "Keep trying to read me.", "Hmm..."]}, "relojero": {"win": ["Precision.", "Tick, tock. Point.", "Calculated."], "lose": ["Acceptable deviation.", "Recalibrating.", "One second off."], "tie": ["Synchronized.", "Same tempo.", "Tick... tock..."]}, "laton": {"win": ["CLANG!", "Heavy metal!", "Iron fist."], "lose": ["Just a dent.", "Crrk!", "Need some oil..."], "tie": ["Clonk!", "Metal on metal.", "Tough as me."]}, "mark99": {"win": ["Target neutralized.", "Prediction correct.", "Efficiency: 99%."], "lose": ["Anomaly detected.", "Adjusting parameters.", "Improbable."], "tie": ["Null result.", "Retrying.", "Mirror pattern."]}, "titan": {"win": ["Kneel.", "None escape the Titan.", "Your will is breaking.", "Inevitable."], "lose": ["Interesting... go on.", "That only enrages me.", "Enjoy it. It will be your last."], "tie": ["You copy me. Useless.", "Not even a tie saves you.", "Again. For real this time."]}};
   // ---------- personalities ----------
   const P = {
     default: {
@@ -286,7 +288,8 @@ window.HC = window.HC || {};
       },
       thinkTime() { return rnd(pers.think[0], pers.think[1]); },
       taunt(event) {
-        const list = pers.taunts[event];
+        const en = HC.Save && HC.Save.data.settings.lang === 'en', key = Object.keys(P).find(k => P[k] === pers);
+        const list = (en && TAUNTS_EN[key] && TAUNTS_EN[key][event]) || pers.taunts[event];
         if (!list || Math.random() < 0.5) return null;
         return pick(list);
       },
