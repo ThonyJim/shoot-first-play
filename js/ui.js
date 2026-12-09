@@ -492,9 +492,10 @@ window.HC = window.HC || {};
   HC.LOGO = LOGO;
   // size: 'poster' | 'l' | 'm' | 's'; x = centre, y = top
   function logo(ctx, x, y, t, size) {
-    const im = LOGO[size === 'poster' ? 'poster' : 'word_' + (size || 'l')];
-    const bob = size === 'poster' ? 0 : Math.round(Math.sin(t * 2) * 1);
+    const art = size === 'poster' || size === 'boot', im = LOGO[art ? size : 'word_' + (size || 'l')];
+    const bob = art ? 0 : Math.round(Math.sin(t * 2) * 1);
     if (im && im.complete && im.width) { ctx.drawImage(im, Math.round(x - im.width / 2), Math.round(y) + bob); return { w: im.width, h: im.height }; }
+    if (size === 'boot') return null;      // caller draws its fallback
     title(ctx, 'SHOOT FIRST', x, y + 10, 4, 'hero'); return { w: 300, h: 40 };
   }
   function tagline(ctx, cx, y) { return banner(ctx, cx, y, HC.t('tagline'), { scale: 1, h: 15 }); }

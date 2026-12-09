@@ -59,7 +59,16 @@ window.HC = window.HC || {};
     const crt = document.getElementById('crt');
     if (crt) { crt.style.width = canvas.style.width; crt.style.height = canvas.style.height; crt.style.backgroundSize = `100% ${Math.max(2, Math.round(s))}px`; }
     HC.portrait = vh > vw * 1.1;
+    applyPageArt(s);
   }
+  // art that bleeds past the canvas into the page margins (wide phones): same pixel scale, centred behind the canvas
+  let pageArt = null;
+  function applyPageArt(s) {
+    const host = document.getElementById('game'); if (!host) return;
+    s = s || HC.scale;
+    host.style.background = pageArt ? `url("${pageArt.src}") center / ${Math.floor(pageArt.w * s)}px ${Math.floor(H * s)}px no-repeat` : '';
+  }
+  HC.setPageArt = (src, w) => { pageArt = src ? { src, w } : null; applyPageArt(); };
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 120));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);

@@ -44,7 +44,11 @@ window.HC = window.HC || {};
 
   // ---------- boot: user logo at 1x + tap to start (unlocks audio) ----------
   HC.scenes.boot = {
-    enter() { this.t = 0; HC.wantFullscreen = HC.isTouch && HC.canFullscreen && HC.Save.data.settings.fullscreen !== false; },
+    enter() {
+      this.t = 0; HC.wantFullscreen = HC.isTouch && HC.canFullscreen && HC.Save.data.settings.fullscreen !== false;
+      if (HC.LOGO_SRC && HC.LOGO_SRC.boot) HC.setPageArt(HC.LOGO_SRC.boot, (HC.LOGO_META && HC.LOGO_META.boot.w) || 720);
+    },
+    exit() { HC.setPageArt(null); },
     update(dt) {
       this.t += dt; HC.VFX.update(dt);
       if (HC.Input.anyPressed && this.t > 0.3) {
@@ -55,14 +59,15 @@ window.HC = window.HC || {};
       }
     },
     draw(ctx) {
-      // the definitive poster (letters + clash, no ribbon), its edges dissolved into the in-game rays behind it
+      // full-screen start art: the poster with its rays and both forearms continued in pixels to the screen edges
+      // (tools/extract_logo_final.py -> boot); falls back to the poster over in-game rays while it loads
       ctx.fillStyle = C.bg; ctx.fillRect(0, 0, HC.W, HC.H);
-      const PW = 252, px = 240 - PW / 2, py = 2, rc = (HC.LOGO_META && HC.LOGO_META.poster.rays) || [133, 165];
-      HC.UI.rays(ctx, px + rc[0], py + rc[1], this.t, { n: 14, spread: 46, gap: 110 });
-      // rays dissolve into the page at the canvas edges (wide phones show page margins beside the canvas)
-      for (let k = 0; k < 4; k++) { const lv = 1 - k * 0.25; HC.Px.ditherRect(ctx, k * 4, 0, 4, HC.H, C.bg, lv); HC.Px.ditherRect(ctx, HC.W - (k + 1) * 4, 0, 4, HC.H, C.bg, lv); }
-      HC.UI.logo(ctx, 240, py, this.t, 'poster');
-      const sp = [[46, 40, C.sun], [432, 30, C.coral], [70, 222, C.paperM], [410, 226, C.sun], [24, 120, C.coral], [456, 110, C.paperM]];
+      if (!HC.UI.logo(ctx, 240, 0, this.t, 'boot')) {
+        const rc = (HC.LOGO_META && HC.LOGO_META.poster.rays) || [133, 165];
+        HC.UI.rays(ctx, 114 + rc[0], 2 + rc[1], this.t, { n: 14, spread: 46, gap: 110 });
+        HC.UI.logo(ctx, 240, 2, this.t, 'poster');
+      }
+      const sp = [[46, 40, C.sun], [432, 30, C.coral], [104, 248, C.paperM], [380, 252, C.sun], [150, 22, C.coral], [336, 16, C.paperM]];
       sp.forEach(([x, y, c], i) => { if (Math.sin(this.t * 3 + i * 1.7) > -0.3) HC.UI.sparkle(ctx, x, y, 3 + (i % 2), c); });
       HC.VFX.draw(ctx, 'world');
       if (Math.floor(this.t * 2) % 2 === 0) {
