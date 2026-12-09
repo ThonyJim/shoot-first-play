@@ -174,18 +174,23 @@ window.HC = window.HC || {};
   }
   // pastel speed rays entering from both sides toward (cx, cy)
   const RAY_COLS = ['#E8A6D1', '#B1C6E6', '#A9E2D1', '#FED892', '#D9AAD7', '#A9DDDF'];
+  // o.tilt (radians) turns the whole fan around (cx, cy): negative = right side rises, left side falls
   function rays(ctx, cx, cy, t, o) {
-    o = o || {}; const n = o.n || 10, len = o.len || 260, spread = o.spread || 70;
+    o = o || {}; const n = o.n || 10, len = o.len || 260, spread = o.spread || 70, tilt = o.tilt || 0;
+    const ca = Math.cos(tilt), sa = Math.sin(tilt), seed = o.seed || 0;
     for (let i = 0; i < n; i++) {
       const side = i % 2 ? 1 : -1, k = (i >> 1) / Math.max(1, (n >> 1) - 1);
-      const y0 = cy - spread + k * spread * 2 + Math.sin(t * 2 + i) * 2, th = 4 + (i * 7) % 9;
-      const x0 = side < 0 ? 0 : HC.W, x1 = cx + side * (o.gap || 60), y1 = cy + (y0 - cy) * 0.25;
+      const y0 = cy - spread + k * spread * 2 + Math.sin(t * 2 + i + seed) * 2, th = 4 + ((i + seed) * 7) % 9;
+      // with a tilt the outer end starts beyond the screen so the rotated ray still reaches the edge
+      const reach = tilt ? Math.max(cx, HC.W - cx) / Math.max(0.5, ca) + 40 : 0;
+      const x0 = tilt ? cx + side * reach : side < 0 ? 0 : HC.W, x1 = cx + side * (o.gap || 60), y1 = cy + (y0 - cy) * 0.25;
       ctx.fillStyle = RAY_COLS[i % RAY_COLS.length];
       const steps = Math.abs(x1 - x0);
       for (let s2 = 0; s2 < steps; s2 += 2) {
         const f = s2 / steps, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f, w = Math.max(1, Math.round(th * (1 - f * 0.9)));
         if (f > 0.75 && (s2 & 2)) continue;
-        ctx.fillRect(Math.round(x), Math.round(y - w / 2), 2, w);
+        if (tilt) { const dx = x - cx, dy = y - cy, rx = cx + dx * ca - dy * sa, ry = cy + dx * sa + dy * ca; if (rx < -2 || rx > HC.W + 2) continue; ctx.fillRect(Math.round(rx), Math.round(ry - w / 2), 2, w); }
+        else ctx.fillRect(Math.round(x), Math.round(y - w / 2), 2, w);
       }
     }
   }
@@ -532,5 +537,6 @@ window.HC = window.HC || {};
     return w;
   }
 
-  HC.UI = { micro, title, banner, sparkle, rays, tagline, variantFor, panel, plate, ribbon, burst, hexBadge, glyph, moveTexture, Menu, drawItem, lock, check, cross, bubble, Dialog, logo, dim, hints, backButton, hardShadow, rect, dgrad, button3d, star, lcd, streakBadge, vsBurst, BTN, C, F };
+  function logoImage(k) { return LOGO[k]; }
+  HC.UI = { logoImage, micro, title, banner, sparkle, rays, tagline, variantFor, panel, plate, ribbon, burst, hexBadge, glyph, moveTexture, Menu, drawItem, lock, check, cross, bubble, Dialog, logo, dim, hints, backButton, hardShadow, rect, dgrad, button3d, star, lcd, streakBadge, vsBurst, BTN, C, F };
 })(window.HC);

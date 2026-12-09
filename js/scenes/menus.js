@@ -46,9 +46,8 @@ window.HC = window.HC || {};
   HC.scenes.boot = {
     enter() {
       this.t = 0; HC.wantFullscreen = HC.isTouch && HC.canFullscreen && HC.Save.data.settings.fullscreen !== false;
-      if (HC.LOGO_SRC && HC.LOGO_SRC.boot) HC.setPageArt(HC.LOGO_SRC.boot, (HC.LOGO_META && HC.LOGO_META.boot.w) || 720);
     },
-    exit() { HC.setPageArt(null); },
+
     update(dt) {
       this.t += dt; HC.VFX.update(dt);
       if (HC.Input.anyPressed && this.t > 0.3) {
@@ -62,13 +61,20 @@ window.HC = window.HC || {};
       // full-screen start art: the poster with its rays and both forearms continued in pixels to the screen edges
       // (tools/extract_logo_final.py -> boot); falls back to the poster over in-game rays while it loads
       ctx.fillStyle = C.bg; ctx.fillRect(0, 0, HC.W, HC.H);
-      if (!HC.UI.logo(ctx, 240, 0, this.t, 'boot')) {
-        const rc = (HC.LOGO_META && HC.LOGO_META.poster.rays) || [133, 165];
-        HC.UI.rays(ctx, 114 + rc[0], 2 + rc[1], this.t, { n: 14, spread: 46, gap: 110 });
-        HC.UI.logo(ctx, 240, 2, this.t, 'poster');
+      // in-game pastel rays, tilted to follow the poster's own rays (up to the right, down to the left), behind the poster
+      const rc = (HC.LOGO_META && HC.LOGO_META.poster.rays) || [133, 165], RX = 114 + rc[0], RY = 2 + rc[1];
+      if ((HC.bootRays || 3) === 3) bootDeco(ctx, this.t, RX, RY);
+      else if (HC.bootRays === 2) {
+        // two bundles per side, one along each direction of the poster's rays
+        HC.UI.rays(ctx, RX, RY, this.t, { n: 8, spread: 14, gap: 108, tilt: -0.17 });
+        HC.UI.rays(ctx, RX, RY, this.t, { n: 8, spread: 14, gap: 108, tilt: -0.45, seed: 3 });
+      } else HC.UI.rays(ctx, RX, RY, this.t, { n: 14, spread: 40, gap: 110, tilt: -0.3 });
+      for (let k = 0; k < 4; k++) { const lv = 1 - k * 0.25; HC.Px.ditherRect(ctx, k * 4, 0, 4, HC.H, C.bg, lv); HC.Px.ditherRect(ctx, HC.W - (k + 1) * 4, 0, 4, HC.H, C.bg, lv); }
+      HC.UI.logo(ctx, 240, 2, this.t, 'poster');
+      if ((HC.bootRays || 3) !== 3) {
+        const sp = [[46, 40, C.sun], [432, 30, C.coral], [104, 248, C.paperM], [380, 252, C.sun], [150, 22, C.coral], [336, 16, C.paperM]];
+        sp.forEach(([x, y, c], i) => { if (Math.sin(this.t * 3 + i * 1.7) > -0.3) HC.UI.sparkle(ctx, x, y, 3 + (i % 2), c); });
       }
-      const sp = [[46, 40, C.sun], [432, 30, C.coral], [104, 248, C.paperM], [380, 252, C.sun], [150, 22, C.coral], [336, 16, C.paperM]];
-      sp.forEach(([x, y, c], i) => { if (Math.sin(this.t * 3 + i * 1.7) > -0.3) HC.UI.sparkle(ctx, x, y, 3 + (i % 2), c); });
       HC.VFX.draw(ctx, 'world');
       if (Math.floor(this.t * 2) % 2 === 0) {
         const s = HC.t('press');
@@ -78,6 +84,69 @@ window.HC = window.HC || {};
       footnote(ctx);
     },
   };
+  // ---------- start screen decoration (no rays): scattered 4-point stars, crosses and slanted strokes, like the
+  // poster's own sparkles and burst chips; placed once with a fixed seed, never over the poster art or the ribbon
+  const DECO_COLS = [['#FE786E', '#FE9F81', '#FFEEB1'], ['#6FBFB9', '#A9DDDF', '#E4F2EF'], ['#FEC951', '#FED892', '#FFFCD2'],
+    ['#D9AAD7', '#E8C8F0', '#FBF2FD'], ['#E8A6D1', '#F2C4E2', '#FCEFF8'], ['#7F9BD8', '#B1C6E6', '#E4ECF8']];
+  let deco = null;
+  function buildDeco(RX, RY) {
+    const im = HC.UI.logoImage && HC.UI.logoImage('poster'); if (!im || !im.complete || !im.width) return null;
+    const c = HC.makeCanvas(im.width, im.height), g = c.getContext('2d'); g.drawImage(im, 0, 0);
+    const A = g.getImageData(0, 0, im.width, im.height).data, PX = 240 - (im.width >> 1), PY = 2;
+    const solid = (x, y) => { x -= PX; y -= PY; return x >= 0 && y >= 0 && x < im.width && y < im.height && A[(y * im.width + x) * 4 + 3] > 0; };
+    const clear = (x, y, r) => { for (let dy = -r; dy <= r; dy += 2) for (let dx = -r; dx <= r; dx += 2) if (solid(x + dx, y + dy)) return false; return true; };
+    let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    const items = [], taken = [];
+    const free = (x, y, r) => taken.every(([tx, ty, tr]) => Math.hypot(tx - x, ty - y) > tr + r + 6);
+    const banned = (x, y, r) => (y + r > 236 && x > 150 && x < 330) || (y > 254 && (x < 34 || x > 420)) || x < 6 + r || x > 474 - r || y < 4 + r || y > 266 - r;
+    const want = [['star', 6, 6, 9], ['star', 9, 3, 5], ['cross', 12, 2, 3], ['chip', 16, 4, 6]];
+    for (const [kind, n, r0, r1] of want) {
+      let made = 0, tries = 0;
+      while (made < n && tries++ < 600) {
+        const x = Math.round(8 + rnd() * 464), y = Math.round(6 + rnd() * 258), r = Math.round(r0 + rnd() * (r1 - r0));
+        if (banned(x, y, r) || !clear(x, y, r + 3) || !free(x, y, r)) continue;
+        // strokes only around the clash, pointing away from it (like the burst chips in the poster)
+        const ang = Math.atan2(y - RY, x - RX), dist = Math.hypot(x - RX, y - RY);
+        if (kind === 'chip' && (dist < 120 || dist > 250)) continue;
+        items.push({ kind, x, y, r, ang, col: DECO_COLS[Math.floor(rnd() * DECO_COLS.length)], ph: rnd() * 6.28, sp: 1.5 + rnd() * 2 });
+        taken.push([x, y, r]); made++;
+      }
+    }
+    return items;
+  }
+  // 4-point star like the poster's: pixels inside a fat astroid (|dx|^.62 + |dy|^.62 <= r^.62), darker rim, light core
+  function star4(ctx, x, y, r, col) {
+    const R = Math.ceil(r + 2), P = 0.62, q = (v) => Math.pow(v, P);
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      const v = q(Math.abs(dx)) + q(Math.abs(dy));
+      if (v <= q(r * 0.4)) ctx.fillStyle = col[2];
+      else if (v <= q(r)) ctx.fillStyle = col[1];
+      else if (v <= q(r + 1.6)) ctx.fillStyle = col[0];
+      else continue;
+      ctx.fillRect(x + dx, y + dy, 1, 1);
+    }
+  }
+  function bootDeco(ctx, t, RX, RY) {
+    if (!deco) deco = buildDeco(RX, RY);
+    if (!deco) return;
+    for (const d of deco) {
+      const tw = Math.sin(t * d.sp + d.ph);
+      if (d.kind === 'star') { if (tw > -0.85) star4(ctx, d.x, d.y, Math.max(2, d.r - (tw < 0 ? 1 : 0)), d.col); }
+      else if (d.kind === 'cross') {
+        if (tw < -0.6) continue;
+        ctx.fillStyle = d.col[0]; ctx.fillRect(d.x - d.r, d.y, d.r * 2 + 1, 1); ctx.fillRect(d.x, d.y - d.r, 1, d.r * 2 + 1);
+        if (tw > 0.4) { ctx.fillStyle = d.col[2]; ctx.fillRect(d.x, d.y, 1, 1); }
+      } else {
+        // slanted stroke, 2 px thick, pointing away from the clash; drifts a little outwards and back
+        const L = d.r * 2, off = Math.round((tw + 1) * 1.5), ca = Math.cos(d.ang), sa = Math.sin(d.ang);
+        for (let k = 0; k < L; k++) {
+          ctx.fillStyle = k >= L - 2 ? d.col[1] : d.col[0];
+          ctx.fillRect(Math.round(d.x + (k + off) * ca), Math.round(d.y + (k + off) * sa), 2, 2);
+        }
+      }
+    }
+  }
+
   // small print in the bottom corners (3x5 micro font): version left, test-mode tag right
   function footnote(ctx) {
     HC.UI.micro(ctx, 'V0.4', 3, 263, C.grey2);
