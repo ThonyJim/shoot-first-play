@@ -1,0 +1,318 @@
+{
+ "hoja1_lanzamiento": {
+  "throw_rock": {
+   "w": 127,
+   "h": 106,
+   "frames": [
+    "throw_rock_01_idle.png",
+    "throw_rock_02_pump_up.png",
+    "throw_rock_03_pump_down.png",
+    "throw_rock_04_windup.png",
+    "throw_rock_05_throw.png",
+    "throw_rock_06_reveal.png"
+   ],
+   "strip": "throw_rock_strip.png",
+   "fps": 10
+  },
+  "throw_paper": {
+   "w": 127,
+   "h": 106,
+   "frames": [
+    "throw_paper_01_idle.png",
+    "throw_paper_02_pump_up.png",
+    "throw_paper_03_pump_down.png",
+    "throw_paper_04_windup.png",
+    "throw_paper_05_throw.png",
+    "throw_paper_06_reveal.png"
+   ],
+   "strip": "throw_paper_strip.png",
+   "fps": 10
+  },
+  "throw_scissors": {
+   "w": 127,
+   "h": 106,
+   "frames": [
+    "throw_scissors_01_idle.png",
+    "throw_scissors_02_pump_up.png",
+    "throw_scissors_03_pump_down.png",
+    "throw_scissors_04_windup.png",
+    "throw_scissors_05_throw.png",
+    "throw_scissors_06_reveal.png"
+   ],
+   "strip": "throw_scissors_strip.png",
+   "fps": 10
+  }
+ },
+ "hoja2_arcade": {
+  "rock_entrance": {
+   "w": 117,
+   "h": 77,
+   "frames": [
+    "rock_entrance_01_f01.png",
+    "rock_entrance_02_f02.png",
+    "rock_entrance_03_f03.png",
+    "rock_entrance_04_f04.png",
+    "rock_entrance_05_f05.png",
+    "rock_entrance_06_f06.png"
+   ],
+   "strip": "rock_entrance_strip.png",
+   "fps": 10
+  },
+  "rock_flex": {
+   "w": 117,
+   "h": 77,
+   "frames": [
+    "rock_flex_01_f01.png",
+    "rock_flex_02_f02.png",
+    "rock_flex_03_f03.png",
+    "rock_flex_04_f04.png",
+    "rock_flex_05_f05.png",
+    "rock_flex_06_f06.png"
+   ],
+   "strip": "rock_flex_strip.png",
+   "fps": 10
+  },
+  "rock_idle": {
+   "w": 117,
+   "h": 77,
+   "frames": [
+    "rock_idle_01_f01.png",
+    "rock_idle_02_f02.png",
+    "rock_idle_03_f03.png",
+    "rock_idle_04_f04.png",
+    "rock_idle_05_f05.png",
+    "rock_idle_06_f06.png"
+   ],
+   "strip": "rock_idle_strip.png",
+   "fps": 10
+  },
+  "paper_entrance": {
+   "w": 117,
+   "h": 77,
+   "frames": [
+    "paper_entrance_01_f01.png",
+    "paper_entrance_02_f02.png",
+    "paper_entrance_03_f03.png",
+    "paper_entrance_04_f04.png",
+    "paper_entrance_05_f05.png",
+    "paper_entrance_06_f06.png"
+   ],
+   "strip": "paper_entrance_strip.png",
+   "fps": 10
+  },
+  "paper_flex": {
+   "w": 117,
+   "h": 77,
+   "frames": [
+    "paper_flex_01_f01.png",
+    "paper_flex_02_f02.png",
+    "paper_flex_03_f03.png",
+    "paper_flex_04_f04.png",
+    "paper_flex_05_f05.png",
+    "paper_flex_06_f06.png"
+   ],
+   "strip": "paper_flex_strip.png",
+   "fps": 10
+  },
+  "paper_idle": {
+   "w": 117,
+   "h": 77,
+   "frames": [
+    "paper_idle_01_f01.png",
+    "paper_idle_02_f02.png",
+    "paper_idle_03_f03.png",
+    "paper_idle_04_f04.png",
+    "paper_idle_05_f05.png",
+    "paper_idle_06_f06.png"
+   ],
+   "strip": "paper_idle_strip.png",
+   "fps": 10
+  },
+  "scissors_entrance": {
+   "w": 117,
+   "h": 77,
+   "frames": [
+    "scissors_entrance_01_f01.png",
+    "scissors_entrance_02_f02.png",
+    "scissors_entrance_03_f03.png",
+    "scissors_entrance_04_f04.png",
+    "scissors_entrance_05_f05.png",
+    "scissors_entrance_06_f06.png"
+   ],
+   "strip": "scissors_entrance_strip.png",
+   "fps": 10
+  },
+  "scissors_flex": {
+   "w": 117,
+   "h": 77,
+   "frames": [
+    "scissors_flex_01_f01.png",
+    "scissors_flex_02_f02.png",
+    "scissors_flex_03_f03.png",
+    "scissors_flex_04_f04.png",
+    "scissors_flex_05_f05.png",
+    "scissors_flex_06_f06.png"
+   ],
+   "strip": "scissors_flex_strip.png",
+   "fps": 10
+  },
+  "scissors_idle": {
+   "w": 117,
+   "h": 77,
+   "frames": [
+    "scissors_idle_01_f01.png",
+    "scissors_idle_02_f02.png",
+    "scissors_idle_03_f03.png",
+    "scissors_idle_04_f04.png",
+    "scissors_idle_05_f05.png",
+    "scissors_idle_06_f06.png"
+   ],
+   "strip": "scissors_idle_strip.png",
+   "fps": 10
+  }
+ },
+ "hoja3_intro": {
+  "intro_entry": {
+   "w": 100,
+   "h": 78,
+   "frames": [
+    "intro_entry_01_f01.png",
+    "intro_entry_02_f02.png",
+    "intro_entry_03_f03.png",
+    "intro_entry_04_f04.png",
+    "intro_entry_05_f05.png",
+    "intro_entry_06_f06.png"
+   ],
+   "strip": "intro_entry_strip.png",
+   "fps": 10
+  },
+  "intro_impact": {
+   "w": 100,
+   "h": 78,
+   "frames": [
+    "intro_impact_01_f01.png",
+    "intro_impact_02_f02.png",
+    "intro_impact_03_f03.png",
+    "intro_impact_04_f04.png",
+    "intro_impact_05_f05.png",
+    "intro_impact_06_f06.png"
+   ],
+   "strip": "intro_impact_strip.png",
+   "fps": 10
+  },
+  "intro_curl": {
+   "w": 100,
+   "h": 78,
+   "frames": [
+    "intro_curl_01_f01.png",
+    "intro_curl_02_f02.png",
+    "intro_curl_03_f03.png",
+    "intro_curl_04_f04.png",
+    "intro_curl_05_f05.png",
+    "intro_curl_06_f06.png"
+   ],
+   "strip": "intro_curl_strip.png",
+   "fps": 10
+  },
+  "intro_clench": {
+   "w": 100,
+   "h": 78,
+   "frames": [
+    "intro_clench_01_f01.png",
+    "intro_clench_02_f02.png",
+    "intro_clench_03_f03.png",
+    "intro_clench_04_f04.png",
+    "intro_clench_05_f05.png",
+    "intro_clench_06_f06.png"
+   ],
+   "strip": "intro_clench_strip.png",
+   "fps": 10
+  },
+  "intro_squeeze": {
+   "w": 100,
+   "h": 78,
+   "frames": [
+    "intro_squeeze_01_f01.png",
+    "intro_squeeze_02_f02.png",
+    "intro_squeeze_03_f03.png",
+    "intro_squeeze_04_f04.png",
+    "intro_squeeze_05_f05.png",
+    "intro_squeeze_06_f06.png"
+   ],
+   "strip": "intro_squeeze_strip.png",
+   "fps": 10
+  },
+  "intro_power_flex": {
+   "w": 100,
+   "h": 78,
+   "frames": [
+    "intro_power_flex_01_f01.png",
+    "intro_power_flex_02_f02.png",
+    "intro_power_flex_03_f03.png",
+    "intro_power_flex_04_f04.png",
+    "intro_power_flex_05_f05.png",
+    "intro_power_flex_06_f06.png"
+   ],
+   "strip": "intro_power_flex_strip.png",
+   "fps": 10
+  },
+  "intro_idle": {
+   "w": 100,
+   "h": 78,
+   "frames": [
+    "intro_idle_01_f01.png",
+    "intro_idle_02_f02.png",
+    "intro_idle_03_f03.png",
+    "intro_idle_04_f04.png",
+    "intro_idle_05_f05.png",
+    "intro_idle_06_f06.png"
+   ],
+   "strip": "intro_idle_strip.png",
+   "fps": 10
+  }
+ },
+ "hoja4_entrada": {
+  "fist_entrance": {
+   "w": 124,
+   "h": 79,
+   "frames": [
+    "fist_entrance_01_entry.png",
+    "fist_entrance_02_impact.png",
+    "fist_entrance_03_curl.png",
+    "fist_entrance_04_clench.png",
+    "fist_entrance_05_squeeze.png",
+    "fist_entrance_06_power_flex.png"
+   ],
+   "strip": "fist_entrance_strip.png",
+   "fps": 10
+  },
+  "fist_threat": {
+   "w": 124,
+   "h": 79,
+   "frames": [
+    "fist_threat_01_challenge.png",
+    "fist_threat_02_crack.png",
+    "fist_threat_03_veins_pulse.png",
+    "fist_threat_04_shake.png",
+    "fist_threat_05_thrust.png",
+    "fist_threat_06_intro_pose.png"
+   ],
+   "strip": "fist_threat_strip.png",
+   "fps": 10
+  },
+  "fist_idle": {
+   "w": 124,
+   "h": 79,
+   "frames": [
+    "fist_idle_01_idle_01.png",
+    "fist_idle_02_idle_02.png",
+    "fist_idle_03_idle_03.png",
+    "fist_idle_04_idle_04.png",
+    "fist_idle_05_idle_05.png",
+    "fist_idle_06_idle_06.png"
+   ],
+   "strip": "fist_idle_strip.png",
+   "fps": 10
+  }
+ }
+}
